@@ -1,0 +1,87 @@
+name: Tests
+on:
+  push:
+    branches: [main, "test/**"] # test/...: a trial run without a pull request
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+defaults:
+  run:
+    shell: bash # with pipefail
+    working-directory: App
+env:
+  # The newest Xcode of each image: the oldest ones may lack the Swift version of Package.swift.
+  SELECT_XCODE: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && swift --version
+
+jobs:
+  test:
+    name: Unit, end-to-end and browsers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: eval "$SELECT_XCODE"
+      - run: swift build --build-tests
+      - name: swift test
+        env:
+          LINERIGHT_BROWSER_TESTS: 1 # a missing browser or permission is a failure, not a skip
+          LINERIGHT_ENGINE_TEST: 1   # installs and runs the published checker package
+          GEMMA_DOWNLOAD_TEST: 1     # only the small tokenizer files
+        run: swift test --skip-build 2>&1 | tee test.log
+      - name: Every suite really ran
+        if: ${{ !cancelled() }}
+        run: scripts/check-test-log.py test.log
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-log-${{ matrix.os }}
+          path: App/test.log
+
+  mutations:
+    name: Tests catch broken code (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: eval "$SELECT_XCODE"
+      - run: scripts/mutation-check.py --part ${{ matrix.part }}
+
+  bundle:
+    name: App bundle
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: eval "$SELECT_XCODE"
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - run: scripts/build-app.sh # signed ad-hoc: the release certificate never leaves the maintainer's Mac
+      - name: Check the bundle
+        run: |
+          app=build/Lineright.app
+          codesign --verify --deep --strict "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$(cat VERSION)"
+          test -x "$app/Contents/MacOS/WritingModel"
+          test -f "$app/Contents/Resources/LICENSE"
+          if strings "$app/Contents/MacOS/Lineright" | grep -F "$HOME/"; then echo "The binary holds local paths" >&2; exit 1; fi
+
+  # One name to require in branch protection.
+  required:
+    name: All checks
+    if: always()
+    needs: [test, mutations, bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - working-directory: .
+        run: test "${{ needs.test.result }} ${{ needs.mutations.result }} ${{ needs.bundle.result }}" = "success success success"
