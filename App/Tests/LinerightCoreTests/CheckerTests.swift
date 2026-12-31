@@ -218,6 +218,24 @@ final class CheckerTests: XCTestCase {
         catch { XCTAssertEqual(error as? LanguageToolError, .notReady) }
     }
 
+    /// The real package, as setup installs it: download, SHA-256, start, one mistake in each language.
+    @MainActor func testRealPackage() async throws {
+        guard ProcessInfo.processInfo.environment["LINERIGHT_ENGINE_TEST"] == "1" else {
+            throw XCTSkip("Set LINERIGHT_ENGINE_TEST=1 to download the pinned package (LINERIGHT_ENGINE_URL for a local copy)")
+        }
+        let real = EngineStore(), store = EngineStore(directory: target, asset: real.asset, url: real.url)
+        try await store.install { _ in }
+        let client = LanguageToolClient(baseURL: nil)
+        let service = LanguageToolService(client: client, store: store, shared: nobody, retryDelay: 0.05)
+        service.ensure()
+        try await wait(service, for: .running, timeout: 60)
+        let english = try await client.check(text: "I will send teh plan on Friday.", language: .english)
+        XCTAssertEqual(english.first?.replacements.first, "the")
+        let portuguese = try await client.check(text: "Só falta uma excessão para revisar.", language: .portuguese)
+        XCTAssertEqual(portuguese.first?.replacements.first, "exceção")
+        service.stop()
+    }
+
     // MARK: updates
 
     func testVersionComparison() {
