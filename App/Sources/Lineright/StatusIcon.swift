@@ -1,9 +1,8 @@
 import AppKit
 import LinerightCore
 
-/// The menu-bar symbol: `textformat.abc.dottedunderline` when on,
-/// `textformat.abc` dimmed when off, plus a small badge when setup is needed. On/off changes play
-/// the symbol Replace transition (none under Reduce Motion).
+/// The menu-bar icon: the three lines and check of the app icon when on, the lines alone and dimmed
+/// when off, plus a small badge when setup is needed. On/off changes cross-fade (not under Reduce Motion).
 final class StatusIcon {
     private let button: NSStatusBarButton
     private let item: NSStatusItem
@@ -11,7 +10,29 @@ final class StatusIcon {
     private let badge = SetupBadge()
     private var state: (on: Bool, badge: Bool)?
 
-    private static let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
+    /// One colour: macOS paints a template image to suit the menu bar behind it.
+    static func image(on: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: true) { _ in
+            let path = NSBezierPath()
+            path.lineWidth = 2
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            for (y, end) in [(2.5, 16.5), (8, 9), (13.5, 5)] {
+                path.move(to: NSPoint(x: 1.5, y: y))
+                path.line(to: NSPoint(x: end, y: y))
+            }
+            if on {
+                path.move(to: NSPoint(x: 9, y: 11.7))
+                path.line(to: NSPoint(x: 11.8, y: 14.4))
+                path.line(to: NSPoint(x: 16.5, y: 8.2))
+            }
+            NSColor.black.setStroke()
+            path.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
 
     init(item: NSStatusItem) {
         self.item = item
@@ -36,15 +57,15 @@ final class StatusIcon {
 
     func set(on: Bool, badge showBadge: Bool) {
         if let state, state.on == on, state.badge == showBadge { return }
-        let name = on ? "textformat.abc.dottedunderline" : "textformat.abc"
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: "Lineright")?
-            .withSymbolConfiguration(Self.config) else { return }
-        image.isTemplate = true
         if let state, state.on != on, !Theme.reduceMotion {
-            imageView.setSymbolImage(image, contentTransition: .replace)
-        } else {
-            imageView.image = image
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = Theme.Motion.enter
+            imageView.wantsLayer = true
+            imageView.layer?.add(fade, forKey: "fade")
         }
+        let image = Self.image(on: on)
+        imageView.image = image
         item.length = image.size.width + 10
         imageView.alphaValue = on ? 1 : 0.75
         badge.isHidden = !showBadge

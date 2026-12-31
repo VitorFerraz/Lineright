@@ -69,7 +69,7 @@ after building the app to exercise native bilingual inference.
 ## Run
 
 1. Nothing to start: the setup window downloads the checker and the app runs it. If a LanguageTool already answers on port 8081 (`brew services start languagetool`), the app uses that one instead.
-2. `open App/build/Lineright.app`. No Dock icon; look for the "abc" icon in the menu bar.
+2. `open App/build/Lineright.app`. No Dock icon; look for three lines and a check in the menu bar.
 3. Grant Accessibility: **System Settings → Privacy & Security → Accessibility → turn on Lineright**. The first launch shows the system prompt. Later, use "Grant Accessibility…" in the menu. The app checks every 2 s and starts by itself once it is allowed. No restart is needed.
 4. If the toggle is on but the menu still says "Grant Accessibility…" (common after an ad-hoc rebuild), select Lineright in that list, remove it with "−", and add `App/build/Lineright.app` again with "+".
 

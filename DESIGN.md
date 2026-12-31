@@ -92,7 +92,7 @@ A filter or Accept button changes colour over 0.25 s. Panel and card motion is i
 - Each icon has one motion, played once, 0.4 to 0.9 s with ease in and out, on a gesture or a state change. Only "Checking" loops. The correction card opens with its icons still: nothing moves by itself while the user writes.
 - `Icon.tempo` stretches every motion at once.
 - The resting icon is always complete. Under Reduce Motion nothing moves or draws.
-- Build them as SwiftUI shapes: `trim` draws a stroke, transforms do the rest, so motion works on macOS 14. The menu-bar icon stays an SF Symbol.
+- Build them as SwiftUI shapes: `trim` draws a stroke, transforms do the rest, so motion works on macOS 14. The menu-bar icon is the lines and check of the app icon in one colour.
 - No wands or sparkles for AI; rewriting is a pen.
 
 | Function | Icon | Motion | Plays when |
