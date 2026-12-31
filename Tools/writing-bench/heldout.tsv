@@ -1,0 +1,25 @@
+locale	task	input	reference	protected
+en-US	fix	Neither of the printers are working.	Neither of the printers is working.
+en-US	fix	I should of checked the receipt.	I should have checked the receipt.
+en-US	fix	The team has already chose a date.	The team has already chosen a date.
+en-US	fix	We can't accept the order unless the client agree.	We can't accept the order unless the client agrees.
+en-US	fix	Your welcome to join us after lunch.	You're welcome to join us after lunch.
+en-US	fix	Do not replies to this message.	Do not reply to this message.
+en-US	protected	🚀 The updates for v2.8 is ready.	🚀 The updates for v2.8 are ready.	🚀|v2.8
+en-US	protected	Please dont change `fetchData()` or @Jo's notes.	Please don't change `fetchData()` or @Jo's notes.	`fetchData()`|@Jo
+en-US	keep	The support agent is on a call.	The support agent is on a call.
+en-US	keep	I wouldn't rule it out just yet.	I wouldn't rule it out just yet.
+en-US	keep	Let's sync after standup.	Let's sync after standup.
+en-US	friendly	Could you return my charger before lunch?
+pt-BR	fix	Amanhã agente termina o orçamento.	Amanhã a gente termina o orçamento.
+pt-BR	fix	Já fazem três meses que ela se mudou.	Já faz três meses que ela se mudou.
+pt-BR	fix	Quando eu ver a Ana, conto a novidade.	Quando eu vir a Ana, conto a novidade.
+pt-BR	fix	Você sabe porque a loja fechou?	Você sabe por que a loja fechou?
+pt-BR	fix	As crianças chegou cedo.	As crianças chegaram cedo.
+pt-BR	fix	Não responda a esta mensagens.	Não responda a estas mensagens.
+pt-BR	protected	🚀 As alterações da v2.8 já está prontas.	🚀 As alterações da v2.8 já estão prontas.	🚀|v2.8
+pt-BR	protected	Por favor, não altere os arquivo em /tmp/dados.	Por favor, não altere os arquivos em /tmp/dados.	/tmp/dados
+pt-BR	keep	O agente de viagens já respondeu.	O agente de viagens já respondeu.
+pt-BR	keep	Ele saiu porque estava cansado.	Ele saiu porque estava cansado.
+pt-BR	keep	Se eu vir alguma coisa, aviso.	Se eu vir alguma coisa, aviso.
+pt-BR	friendly	Você pode me devolver o carregador antes do almoço?

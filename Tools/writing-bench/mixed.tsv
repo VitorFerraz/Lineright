@@ -1,0 +1,9 @@
+locale	task	input	reference	protected
+pt-BR	fix	Os arquivo do backup chegaram.	Os arquivos do backup chegaram.
+pt-BR	fix	O deploy foi adiado.	O deploy foi adiado.
+en-US	fix	Please send the relatório tomorrow.	Please send the relatório tomorrow.
+pt-BR	fix	Não faça o deploy antes de sexta.	Não faça o deploy antes de sexta.
+en-US	fix	We needs the boleto before Friday.	We need the boleto before Friday.
+pt-BR	fix	Os prazo mudaram. Please check the dashboard.	Os prazos mudaram. Please check the dashboard.
+pt-BR	friendly	Não publique o pull request sem minha aprovação.
+en-US	concise	Please do not send the orçamento unless I confirm.

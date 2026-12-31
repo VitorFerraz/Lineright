@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Three lines and a check, for 32 px and below</title>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="#F3ECE0" stroke="#DDD3C2" stroke-width="4"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M290 318H734" stroke="#DD747A" stroke-width="104"/>
+    <path d="M290 512H540" stroke="#DBA751" stroke-width="104"/>
+    <path d="M290 706H380" stroke="#A07FCF" stroke-width="104"/>
+    <path d="M528 672L622 762L770 566" stroke="#329B72" stroke-width="104"/>
+  </g>
+</svg>

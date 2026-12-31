@@ -1,0 +1,121 @@
+group	text	error	correction	preserve
+pt	Eu fui ao mercado.
+pt	A reunião terminou cedo.
+pt	O café está pronto.
+pt	Vamos falar amanhã.
+pt	Ela chegou ontem.
+pt	Os documentos estão aqui.
+pt	Preciso de uma resposta.
+pt	Envie o arquivo agora.
+pt	Ele comprou um livro.
+pt	Quero uma maçã.
+pt	Obrigado pela ajuda.
+pt	O cliente confirmou o pedido.
+pt	A entrega está atrasada.
+pt	Não altere o horário.
+pt	Enviei o relatrio ontem.	relatrio	relatório
+pt	A reuniao começa cedo.	reuniao	reunião
+pt	Gosto de chocolatte.	chocolatte	chocolate
+pt	O arquivoo chegou.	arquivoo	arquivo
+pt	Eu preciso de ajdua.	ajdua	ajuda
+pt	Este problma é simples.	problma	problema
+en	I went to the market.
+en	The team arrived early.
+en	We should meet tomorrow.
+en	Please call me later.
+en	The files are here.
+en	Send the report today.
+en	She likes coffee.
+en	He bought a book.
+en	I need an answer.
+en	Thanks for your help.
+en	The client confirmed the order.
+en	Do not change the time.
+en	The train is late.
+en	We received your letter.
+en	I need the repport.	repport	report
+en	Please fix the problm.	problm	problem
+en	The meetting starts now.	meetting	meeting
+en	Send the documment today.	documment	document
+en	She likes choccolate.	choccolate	chocolate
+en	We need an answwer.	answwer	answer
+pt-en	O deploy foi adiado.			deploy
+pt-en	Preciso de feedback hoje.			feedback
+pt-en	Vamos revisar o backlog.			backlog
+pt-en	O deadline é amanhã.			deadline
+pt-en	O briefing chegou ontem.			briefing
+pt-en	Enviei o link agora.			link
+pt-en	Ajuste o layout da página.			layout
+pt-en	Este é o novo dashboard.			dashboard
+pt-en	Quando começa a sprint?			sprint
+pt-en	O backup foi concluído.			backup
+pt-en	Vamos marcar uma call.			call
+pt-en	O workflow mudou ontem.			workflow
+pt-en	Abra o pull request.			pull request
+pt-en	Envie um screenshot agora.			screenshot
+pt-en	Preciso do feedbak hoje.	feedbak	feedback
+pt-en	O deployy foi adiado.	deployy	deploy
+pt-en	Revise o deadlne agora.	deadlne	deadline
+pt-en	Envie o backupp amanhã.	backupp	backup
+pt-en	O dashbord está lento.	dashbord	dashboard
+pt-en	Confira o layuot final.	layuot	layout
+en-pt	Please send the relatório tomorrow.			relatório
+en-pt	I ordered pão de queijo.			pão de queijo
+en-pt	The reunião starts now.			reunião
+en-pt	Please check the boleto today.			boleto
+en-pt	We need the orçamento.			orçamento
+en-pt	I miss the praia.			praia
+en-pt	She prefers feijoada.			feijoada
+en-pt	We are having churrasco.			churrasco
+en-pt	Please review the proposta.			proposta
+en-pt	The pagamento is late.			pagamento
+en-pt	Can you share the arquivo?			arquivo
+en-pt	Please bring the caderno.			caderno
+en-pt	I need the comprovante.			comprovante
+en-pt	We have a prazo.			prazo
+en-pt	Please send the relatrio tomorrow.	relatrio	relatório
+en-pt	The reuniao starts soon.	reuniao	reunião
+en-pt	Please check the boletto.	boletto	boleto
+en-pt	Send the arquivoo now.	arquivoo	arquivo
+en-pt	We need the orcamento.	orcamento	orçamento
+en-pt	I received the pagamnto.	pagamnto	pagamento
+short	Bom dia!
+short	Boa tarde!
+short	Até amanhã.
+short	Obrigado!
+short	Tudo bem?
+short	Olá!
+short	Sim.
+short	Eu vou.
+short	Por favor.
+short	Muito obrigada.
+short	Good morning!
+short	Thank you.
+short	See you!
+short	Great!
+short	Yes.
+short	No thanks.
+short	Hello!
+short	Take care.
+short	All good?
+short	Not yet.
+ambiguous	No trabalho estamos bem.
+ambiguous	No work today.
+ambiguous	As meninas chegaram.
+ambiguous	As we agreed.
+ambiguous	Ela me chamou.
+ambiguous	Call me tomorrow.
+ambiguous	A menina chegou.
+ambiguous	A girl arrived.
+ambiguous	Estou no mercado.
+ambiguous	There is no milk.
+ambiguous	Ele tem um plano.
+ambiguous	Can you help me?
+ambiguous	Abra `main.swift` hoje.			`main.swift`
+ambiguous	Visit https://example.org now.			https://example.org
+ambiguous	Envie para a@b.com.			a@b.com
+ambiguous	Please keep 04/05.			04/05
+ambiguous	Não mude o valor de R$ 50.			R$ 50
+ambiguous	Use myVariable here.			myVariable
+ambiguous	Olá! Please check this.
+ambiguous	Thanks! Até amanhã.
