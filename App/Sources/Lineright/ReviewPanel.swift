@@ -35,7 +35,9 @@ final class ReviewPanel: ObservableObject {
     var visibleRows: [ReviewRow] { rows.filter { filter == nil || $0.match.kind == filter } }
     private var reviewedText: String?
     private var advanceFrom: Int?
-    private var expanded = false
+    private(set) var expanded = false
+    /// `WidgetPolicy` found too little prose. Also holds back the automatic model review.
+    private var tooLittleProse = false
 
     init(settings: LinerightCore.Settings) {
         self.settings = settings
@@ -95,7 +97,7 @@ final class ReviewPanel: ObservableObject {
         resetRewrite()
         refresh()
         let viewingRewrite = expanded && rewriting
-        guard modelEnabled, settings.automaticReview || viewingRewrite else { return }
+        guard modelEnabled, (settings.automaticReview && automaticReviewFits) || viewingRewrite else { return }
         guard let text = session?.snapshot?.text, !text.isEmpty, text.utf16.count <= FieldSession.maxTextLength else {
             if viewingRewrite { startRewrite() }
             return
@@ -104,10 +106,19 @@ final class ReviewPanel: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
             guard let self else { return }
             if self.expanded && self.rewriting { self.startRewrite(); return }
-            guard self.settings.automaticReview, self.prepare() else { return }
+            guard self.settings.automaticReview, self.automaticReviewFits, self.prepare() else { return }
             self.run(.grammar)
         }
     }
+
+    /// The collapsed widget, even while its app is in the background and the panel is off screen.
+    var showsWidget: Bool { panel.contentView != nil && !expanded }
+    /// The open panel, with the same caveat.
+    var showsPanel: Bool { panel.contentView != nil && expanded }
+    var reviewScheduled: Bool { timer?.isValid == true }
+
+    /// Not for a path or a file name, unless the user has the panel open.
+    private var automaticReviewFits: Bool { expanded || !tooLittleProse }
 
     /// Rule results are independent of the optional rewrite and only valid for these exact bytes.
     func refresh() {
@@ -132,6 +143,9 @@ final class ReviewPanel: ObservableObject {
             detail = nil
             if expanded && !rewriting { select(nil) }
         }
+        // Longer text is never checked; the widget says so without scanning it.
+        tooLittleProse = !expanded && text.utf16.count <= FieldSession.maxTextLength
+            && !WidgetPolicy.showsWidget(text: text, role: session.role)
         if expanded {
             if !rewriting && valid, let offset = advanceFrom {
                 advanceFrom = nil
@@ -144,8 +158,7 @@ final class ReviewPanel: ObservableObject {
             }
             if let focus, !controls.contains(focus) { self.focus = .close }
             if !panel.isVisible { present(expand: true) }
-        } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || settings.widgetHidden(in: session.app.bundleIdentifier) {
+        } else if tooLittleProse || settings.widgetHidden(in: session.app.bundleIdentifier) {
             panel.orderOut(nil)
             panel.contentView = nil
         } else if panel.contentView == nil || !panel.isVisible {

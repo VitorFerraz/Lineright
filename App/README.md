@@ -11,16 +11,26 @@ compiles MLX's shaders. A bare `swift build` does not package the inference help
 
 ```bash
 cd App
-swift test                 # unit tests (no Accessibility needed)
+swift test                 # unit and end-to-end tests (needs a screen, not the permission)
+scripts/mutation-check.py  # breaks each protection in a copy and expects a test to fail
 scripts/build-app.sh       # release build -> App/build/Lineright.app
 LINERIGHT_FRESH_BUILD=1 scripts/build-app.sh  # separate signed build/release.*/Lineright.app
 ```
 
 `build-app.sh` signs with the first "Apple Development" identity in the keychain. Without one, it uses the self-signed "Lineright Local Signing" certificate (create it once with `scripts/make-signing-cert.sh`); the Accessibility grant is tied to that certificate, so it **survives rebuilds**. With neither, it signs ad-hoc and prints a warning: then macOS ties the grant to that exact build, so after every rebuild you must turn Lineright on again (see below). To reset a stale grant: `tccutil reset Accessibility io.github.vitorferraz.lineright`, relaunch, and switch it on.
 
+## Tests
+
+- `LinerightCoreTests`: pure logic.
+- `LinerightE2ETests/EngineE2ETests.swift`: the real engine on real AppKit fields, read through Accessibility, with a stand-in checker that records every text it receives. A process can read its own fields without the permission.
+- `LinerightE2ETests/BrowserE2ETests.swift`: the same engine on `Tools/testpage` in Chrome (with a temporary profile) and Safari. Skipped unless the terminal has the Accessibility permission. `LINERIGHT_BROWSER_TESTS=1` also opens the page in Safari and turns every skip into a failure.
+- `scripts/mutation-check.py`: a mutation that survives is a rule without a test.
+
+GitHub Actions (`.github/workflows/tests.yml`) runs all of them on every push to `main` and every pull request, plus the published checker package and the app bundle.
+
 ## Reviewing suggestions
 
-Click an underline or press Control-Option-G for a quick fix. Open the floating counter or press Control-Option-R to review all suggestions in reading order, filter by type, expand a reason, accept, ignore, or save a spelling. The counter excludes rewrites; checking, partial results and unavailable service have distinct states. Hide the widget per app from the menu without disabling rules. Tab, Shift-Tab, arrows, Return and Escape work when opened by keyboard.
+Click an underline or press Control-Option-G for a quick fix. Open the floating counter or press Control-Option-R to review all suggestions in reading order, filter by type, expand a reason, accept, ignore, or save a spelling. The counter excludes rewrites; checking, partial results and unavailable service have distinct states. The counter stays hidden when there is no prose (only paths, URLs, addresses or numbers) and in single-line fields with fewer than three words; underlines and Control-Option-R still work there. Hide the widget per app from the menu without disabling rules. Tab, Shift-Tab, arrows, Return and Escape work when opened by keyboard.
 
 Auto uses sentence-level evidence and recent context within the focused field. English and Brazilian Portuguese can coexist: “O deploy foi adiado” should keep `deploy`; “Please send the relatrio tomorrow” can suggest `relatório`. Unknown words are not always identifiable. Choose PT-BR or EN-US to check that field in only one language; select Auto to resume detection. UI labels follow the system language, not the document. Rule explanations come from LanguageTool.
 
@@ -80,7 +90,7 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 ## How it works
 
 1. **Focus**: frontmost app from `NSWorkspace`, then the app's `AXFocusedUIElement` (the system-wide query can fail). Driven by `AXFocusedUIElementChanged`, with a 250 ms poll as a safety net. Electron apps get `AXManualAccessibility = true` and Chromium browsers get `AXEnhancedUserInterface = true` on every activation. The poll picks the field up once the tree exists (~2 s).
-2. **Eligibility**: secure and search fields are never read. `AXTextArea` is checked. `AXTextField` is checked too (`FieldPolicy.checkSingleLineFields`, flip it to skip inputs). Fields whose name matches a keyword list (password, search, login…) are skipped. Terminals, IDEs and password managers are disabled by default, and the menu overrides that per app.
+2. **Eligibility**: secure and search fields are never read. `AXTextArea` is checked. `AXTextField` is checked too (`FieldPolicy.checkSingleLineFields`, flip it to skip inputs). A field seen as a secure field is remembered until its app quits and stays off after "show password"; a field that becomes secure ends its session within 0.25 s. Fields whose identifier, description, placeholder, title, label or DOM id matches a keyword list in English or Portuguese (password, senha, CPF, search, login, path…) are skipped. The list is a best effort: a password shown in a field with no telling name, never seen as secure, can still be read. Terminals, IDEs and password managers are disabled by default, and the menu overrides that per app.
 3. **Reading**: `AXValue`. Chromium contenteditable fields (e.g. the Claude composer) are read through their `AXStaticText` leaves to map offsets, because block breaks shift selection offsets by one per paragraph. A ProseMirror placeholder (`is-editor-empty`) counts as an empty field.
 4. **Checking**: 0.6 s after the last change, `LanguagePlan` groups adjacent sentences in original UTF-16 coordinates. `BilingualChecker` sends explicit locales to localhost, reuses unchanged blocks in the same field, and considers the other language for eligible spelling alerts. Editing cancels pending requests. Results must match the current ticket and exact field bytes.
 5. **Underlines**: `AXBoundsForRange`, split per visual line and clipped to the field. A click-through panel draws garnet solid spelling, amber dashed grammar and amethyst dotted style indicators. Underlines hide during typing, scrolling and window movement.
@@ -90,7 +100,7 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 
 | File | Responsibility |
 |---|---|
-| `Package.swift` | Targets: `AXKit`, `LinerightCore` (pure logic, tested), `Lineright` (app), `LinerightCoreTests` |
+| `Package.swift` | Targets: `AXKit`, `LinerightCore` (pure logic, tested), `Lineright` (app), `LinerightCoreTests`, `LinerightE2ETests` |
 | `Sources/AXKit/AXElement.swift` | Typed AXUIElement wrapper, errors, AX ↔ AppKit rect conversion |
 | `Sources/AXKit/LineSplitter.swift` | Per-line split of a range (height binary search, cached) |
 | `Sources/AXKit/Observer.swift` | AXObserver wrapper with integer refcons |
@@ -104,6 +114,7 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 | `Sources/LinerightCore/OffsetMap.swift` | Value space ↔ selection/leaf space for contenteditable |
 | `Sources/LinerightCore/CheckTracker.swift` | Stale-response tickets, notification dedupe, session ignore list |
 | `Sources/LinerightCore/Exclusions.swift` | Default-disabled apps, field eligibility rules |
+| `Sources/LinerightCore/WidgetPolicy.swift` | When the floating counter is worth showing |
 | `Sources/LinerightCore/Settings.swift` | UserDefaults (on/off, per-app overrides) |
 | `Sources/LinerightCore/Palette.swift` | Colour tokens of `../DESIGN.md`, contrast-tested |
 | `Sources/LinerightCore/SentenceContext.swift` | The words around an issue, for the card |

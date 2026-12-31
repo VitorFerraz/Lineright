@@ -12,10 +12,14 @@ final class Engine {
     private let taps = EventTaps()
     private let popup = SuggestionPopup()
 
-    private var session: FieldSession?
+    private(set) var session: FieldSession?
     private var ignoreList = IgnoreList()
     /// Per-field language chosen in the popup.
     private var languageOverrides: [AXElement: CheckLanguage] = [:]
+    /// Fields seen as password fields, by process. "Show password" turns them into plain text
+    /// fields, but they are still never read.
+    private(set) var secureFields: [pid_t: Set<AXElement>] = [:]
+    private var terminationObserver: NSObjectProtocol?
     /// The match the popup is showing.
     private var popupMatch: Match?
     /// True while the popup's language menu is tracking: clicks on the menu (outside the popup
@@ -26,14 +30,22 @@ final class Engine {
     private var activationObserver: NSObjectProtocol?
     private var hotKey: HotKey?
     private var reviewKey: HotKey?
-    private lazy var review = ReviewPanel(settings: settings)
+    private(set) lazy var review = ReviewPanel(settings: settings)
     private var modelObserver: NSObjectProtocol?
 
     /// nil while the checker is being looked for or is starting.
     private(set) var checkerReachable: Bool?
     var onStatusChange: (() -> Void)?
 
-    init(settings: Settings) { self.settings = settings }
+    init(settings: Settings) {
+        self.settings = settings
+        terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            self?.secureFields[app.processIdentifier] = nil
+        }
+    }
 
     var frontmostApp: NSRunningApplication? { focus.app }
 
@@ -137,15 +149,22 @@ final class Engine {
 
     // MARK: focus
 
-    private func focusChanged(app: NSRunningApplication, element: AXElement?) {
+    func focusChanged(app: NSRunningApplication, element: AXElement?) {
+        let pid = app.processIdentifier
+        let field = element.map(FieldReader.fieldRoot)
+        if let field, FieldReader.isSecure(field) { secureFields[pid, default: []].insert(field) }
+        let wasSecure = field.map { secureFields[pid]?.contains($0) == true } ?? false
         if review.holdsKeyboard, session != nil { return }
         popup.dismiss()
-        if let s = session, let element, FieldReader.fieldRoot(of: element) == s.field { return }
+        if let s = session, field == s.field, !wasSecure { return }
         endSession()
-        guard let element, settings.isEnabled, settings.isAppEnabled(app.bundleIdentifier) else { return }
-        let field = FieldReader.fieldRoot(of: element)
+        guard let field, settings.isEnabled, settings.isAppEnabled(app.bundleIdentifier) else { return }
         let role = field.role, subrole = field.subrole
-        guard FieldPolicy.isEligible(role: role, subrole: subrole, name: FieldReader.name(of: field)) else {
+        guard !wasSecure else {
+            Log.info("focus \(app.bundleIdentifier ?? "?"): \(role ?? "nil")/\(subrole ?? "-") password field, not checked")
+            return
+        }
+        guard FieldPolicy.isEligible(role: role, subrole: subrole, names: FieldReader.names(of: field)) else {
             Log.info("focus \(app.bundleIdentifier ?? "?"): \(role ?? "nil")/\(subrole ?? "-") not checked")
             return
         }
@@ -156,7 +175,7 @@ final class Engine {
         }
         Log.info("focus \(app.bundleIdentifier ?? "?"): \(role ?? "nil")/\(subrole ?? "-") web=\(isWeb) -> session")
         let s = FieldSession(
-            app: app, field: field, isWeb: isWeb, client: client,
+            app: app, field: field, role: role, isWeb: isWeb, client: client,
             languageOverride: { [weak self] in self?.languageOverrides[field] },
             filter: { [weak self] m, text in
                 guard let self else { return [] }
@@ -172,6 +191,13 @@ final class Engine {
         s.onSelectionChanged = { [weak self] in self?.review.selectionChanged() }
         s.onGeometryChanged = { [weak self] in self?.review.position() }
         s.onDestroyed = { [weak self] in self?.endSession() }
+        s.onBecameSecure = { [weak self] in
+            guard let self else { return }
+            Log.info("focus \(app.bundleIdentifier ?? "?"): became a password field, session ended")
+            self.secureFields[pid, default: []].insert(field)
+            self.endSession()
+            self.popupMatch = nil
+        }
         s.onCheckResult = { [weak self] ok in self?.setReachable(ok) }
         session = s
         review.attach(s)

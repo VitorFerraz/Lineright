@@ -17,11 +17,25 @@
   <label for="ta">textarea</label>
   <textarea id="ta" placeholder="Textarea placeholder"></textarea>
 
+  <label for="prose">textarea with a mistake (one underline and the widget)</label>
+  <textarea id="prose">Please send teh plan today.</textarea>
+
   <label for="in">input type=text</label>
   <input id="in" type="text" placeholder="Input placeholder">
 
   <label for="pw">input type=password (must never be read)</label>
   <input id="pw" type="password">
+
+  <!-- The labels below are not tied to their inputs: the field must be recognized without them. -->
+  <label>password with a show button (never read, even while shown)</label>
+  <input id="reveal" type="password" value="made-up hunterteh phrase">
+  <button id="toggle" type="button" onclick="const f = document.getElementById('reveal'); f.type = f.type === 'password' ? 'text' : 'password'">Show or hide</button>
+
+  <label>text input known only by id="senha" (never read)</label>
+  <input id="senha" type="text" value="another hunterteh phrase">
+
+  <label>path (no widget)</label>
+  <input id="dest" type="text" value="/Users/ana/Downloads">
 
   <label>contenteditable div</label>
   <div id="ce" class="ce" contenteditable="true" aria-label="Plain contenteditable"></div>

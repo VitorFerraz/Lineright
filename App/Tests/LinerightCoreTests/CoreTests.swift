@@ -291,13 +291,56 @@ final class ExclusionTests: XCTestCase {
         XCTAssertFalse(FieldPolicy.isEligible(role: nil, subrole: nil))
     }
 
-    func testKeywordBlockList() {
-        XCTAssertFalse(FieldPolicy.isEligible(role: "AXTextField", subrole: nil, name: "Enter your password"))
-        XCTAssertFalse(FieldPolicy.isEligible(role: "AXTextField", subrole: nil, name: "Search mail"))
-        XCTAssertFalse(FieldPolicy.isEligible(role: "AXTextField", subrole: nil, name: "API key"))
-        XCTAssertTrue(FieldPolicy.isEligible(role: "AXTextArea", subrole: nil, name: "Write your prompt to Claude"))
-        // Word boundaries: "spinner" is not "pin", "keyboard" is not "key".
-        XCTAssertTrue(FieldPolicy.isEligible(role: "AXTextArea", subrole: nil, name: "spinner keyboard notes"))
+    /// Both roles, so that no name depends on the kind of field.
+    private func isChecked(_ names: String...) -> Bool {
+        let results = ["AXTextField", "AXTextArea"].map { FieldPolicy.isEligible(role: $0, subrole: nil, names: names) }
+        XCTAssertEqual(results[0], results[1], "\(names) depends on the role")
+        return results[0]
+    }
+
+    func testSensitiveAndUtilityNamesAreBlocked() {
+        for name in [
+            "Enter your password", "Password", "Senha", "Digite sua senha", "Confirmar senha", "new_password", "newPassword",
+            "currentPassword", "passwordField", "PASSWORD", "password1", "senha2", "senhas", "apiKey", "API_KEY", "api-key", "API key",
+            "APIKey", "PINCode", "CPFField", "CPF", "CNPJ", "Número do cartão", "Cartão de crédito", "Credit card", "Card number", "cardNumber", "cvv", "CVC",
+            "Código de verificação", "Código de segurança", "codigo acesso", "Passphrase", "2FA code", "Verification code",
+            "Recovery phrase", "Seed phrase", "client_secret", "access_token", "privateKey", "Chave privada", "Frase secreta",
+            "one-time code", "One time code", "OTP", "PIN", "ssn", "backupCode",
+            "Buscar", "Busca", "Pesquisar", "Pesquisa", "Search mail", "searchBox", "Usuário", "Seu e-mail", "Your email", "E-mail", "Email",
+            "Endereço de e-mail", "E-mail address", "username", "userName", "Nome de usuário", "Log in", "log-in", "signIn", "Sign up",
+            "Filter files...", "Filtrar arquivos", "Filtro", "URL", "Path", "Caminho",
+            "  Senha:  ", "Senha *", "🔒 Senha", "Co\u{0301}digo de seguranc\u{0327}a",
+        ] { XCTAssertFalse(isChecked(name), "\(name) should be blocked") }
+    }
+
+    func testProseNamesAreChecked() {
+        for name in [
+            "Write your prompt to Claude", "spinner keyboard notes", "Assunto", "Subject", "Mensagem", "Corpo do e-mail", "Email body",
+            "Escreva uma mensagem", "Message #general", "messageBody", "Título", "Observações para o usuário", "Comentário",
+            "Desenhar", "Resenha do filme", "Pinned note", "Describe the path you took", "Notas",
+            "Research notes", "Tokenization essay", "Secretary's report", "Opinion", "Shopping list", "", "…",
+        ] { XCTAssertTrue(isChecked(name), "\(name) should be checked") }
+        XCTAssertTrue(isChecked())
+    }
+
+    /// Whole-name patterns would miss "Email" beside another name if the names were joined.
+    func testEachNameCountsOnItsOwn() {
+        XCTAssertFalse(isChecked("field-17", "Email", "ana@example.com"))
+        XCTAssertFalse(isChecked("Notas", "Senha"))
+        XCTAssertFalse(isChecked("Senha", "Notas"))
+        XCTAssertTrue(isChecked("credit", "card"), "two names must not form a phrase")
+    }
+
+    func testNormalizedNames() {
+        for (raw, expected) in [("newPassword", "new password"), ("APIKey", "api key"), ("API_KEY", "api key"), ("2FA", "2fa"),
+                                ("Código de Segurança", "codigo de seguranca"), ("--e-Mail--", "e mail"), ("  ", "")] {
+            XCTAssertEqual(FieldPolicy.normalized(raw), expected, raw)
+        }
+    }
+
+    /// A password field stays blocked whatever it is called.
+    func testInnocentNameDoesNotUnlockASecureField() {
+        XCTAssertFalse(FieldPolicy.isEligible(role: "AXTextField", subrole: "AXSecureTextField", names: ["Notas"]))
     }
 
     func testSettingsPersistence() {

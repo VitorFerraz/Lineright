@@ -90,7 +90,7 @@ O Lineright não tem servidor, conta nem coleta de dados de uso. Ele só acessa 
 | Uma vez por dia, e você pode desligar no menu | GitHub | O número da versão mais recente |
 
 - Nenhum desses acessos leva o seu texto.
-- Campos de senha e de busca nunca são lidos. Terminais, editores de código e gerenciadores de senhas começam desativados.
+- Campos que o macOS marca como senha ou busca nunca são lidos, e um campo de senha continua ignorado depois que você escolhe mostrar a senha. Campos cujo nome indica senha, número de cartão, código ou login também são ignorados, mas uma senha visível em um campo sem um nome assim pode não ser reconhecida. Terminais, editores de código e gerenciadores de senhas começam desativados.
 - O registro em `~/Library/Logs/Lineright.log` guarda tamanhos de texto e nomes de regras, nunca o texto.
 
 ## Atalhos

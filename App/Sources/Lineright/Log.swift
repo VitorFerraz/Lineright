@@ -6,7 +6,8 @@ import os
 enum Log {
     private static let logger = Logger(subsystem: "io.github.vitorferraz.lineright", category: "app")
     private static let queue = DispatchQueue(label: "io.github.vitorferraz.lineright.log")
-    static let fileURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lineright.log")
+    /// Tests point it at a temporary file.
+    static var fileURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lineright.log")
     private static let stamp: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"

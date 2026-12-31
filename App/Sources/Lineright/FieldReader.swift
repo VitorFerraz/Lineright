@@ -46,11 +46,17 @@ enum FieldReader {
         focused.highestEditableAncestor ?? focused
     }
 
-    /// AXIdentifier + AXDescription + AXPlaceholderValue, for the keyword block list.
-    static func name(of el: AXElement) -> String {
-        [kAXIdentifierAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
-            .compactMap { el.string($0) }.joined(separator: " ")
+    /// Everything that names the field, for the keyword block list. AXDOMIdentifier exists only on the web.
+    static func names(of el: AXElement) -> [String] {
+        var names = [kAXIdentifierAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
+                     kAXTitleAttribute, "AXDOMIdentifier"].map { el.string($0) }
+        if let label = el.element(kAXTitleUIElementAttribute) {
+            names += [label.value, label.string(kAXTitleAttribute)]
+        }
+        return names.compactMap { $0 }.filter { !$0.isEmpty }
     }
+
+    static func isSecure(_ el: AXElement) -> Bool { el.subrole == FieldPolicy.secureSubrole }
 
     static func read(_ el: AXElement, isWeb: Bool) -> FieldSnapshot? {
         // Subrole first: secure fields are never read.

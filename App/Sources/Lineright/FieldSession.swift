@@ -7,6 +7,7 @@ import LinerightCore
 final class FieldSession {
     let app: NSRunningApplication
     let field: AXElement
+    let role: String?
     let isWeb: Bool
 
     /// Called when the text changes (the engine closes the popup) and when the field goes away.
@@ -14,6 +15,8 @@ final class FieldSession {
     var onSelectionChanged: (() -> Void)?
     var onGeometryChanged: (() -> Void)?
     var onDestroyed: (() -> Void)?
+    /// Called when the field turns into a password field. The engine remembers it and ends the session.
+    var onBecameSecure: (() -> Void)?
     /// Called after each check with the LanguageTool result (for the menu status).
     var onCheckResult: ((Bool) -> Void)?
     enum CheckState { case checking, partial, unavailable, complete }
@@ -56,10 +59,11 @@ final class FieldSession {
     static let anchorInterval: TimeInterval = 0.25
     static let maxTextLength = 20_000
 
-    init(app: NSRunningApplication, field: AXElement, isWeb: Bool, client: LanguageToolClient,
+    init(app: NSRunningApplication, field: AXElement, role: String?, isWeb: Bool, client: LanguageToolClient,
          languageOverride: @escaping () -> CheckLanguage?, filter: @escaping ([Match], String) -> [Match]) {
         self.app = app
         self.field = field
+        self.role = role
         self.isWeb = isWeb
         checker = BilingualChecker(request: client.check)
         self.languageOverride = languageOverride
@@ -81,6 +85,20 @@ final class FieldSession {
         anchorTimer?.invalidate()
         tracker.invalidate()
         overlay.hide()
+        snapshot = nil
+        checkedText = nil
+        matches = []
+        hits = []
+        plan = nil
+    }
+
+    /// True when the field is now a password field; the session is over by then. A "hide password"
+    /// button can switch it without any notification.
+    private func endIfSecure() -> Bool {
+        guard FieldReader.isSecure(field) else { return false }
+        end()
+        onBecameSecure?()
+        return true
     }
 
     // MARK: observing
@@ -124,7 +142,7 @@ final class FieldSession {
     // MARK: checking
 
     private func textMaybeChanged() {
-        guard let snap = FieldReader.read(field, isWeb: isWeb) else { return }
+        guard !endIfSecure(), let snap = FieldReader.read(field, isWeb: isWeb) else { return }
         let changed = snapshot?.text.utf8.elementsEqual(snap.text.utf8) != true
         snapshot = snap
         guard changed else { onSelectionChanged?(); return }
@@ -140,6 +158,7 @@ final class FieldSession {
     }
 
     private func runCheck() {
+        guard !endIfSecure() else { return }
         guard let snap = FieldReader.read(field, isWeb: isWeb) else {
             checkState = .unavailable
             onResults?()
@@ -159,7 +178,7 @@ final class FieldSession {
         let t0 = Date()
         checking = Task { @MainActor [weak self, checker, context] in
             guard let report = try? await checker.check(text, override: forced, previous: context, words: words),
-                  !Task.isCancelled, let self else { return }
+                  !Task.isCancelled, let self, !self.endIfSecure() else { return }
             self.checking = nil
             let current = FieldReader.read(self.field, isWeb: self.isWeb)
             guard self.tracker.accept(ticket, currentText: current?.text) else {
@@ -224,6 +243,7 @@ final class FieldSession {
 
     /// Re-measures when the first match is no longer where it was drawn.
     private func checkAnchor() {
+        guard !endIfSecure() else { return }
         guard let drawn = drawnAnchor, let m = matches.first, let snap = snapshot, snap.text == checkedText,
               geometryTimer?.isValid != true,
               let now = FieldGeometry.anchor(for: m.range, in: snap, field: field), now != drawn else { return }

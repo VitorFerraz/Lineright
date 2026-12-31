@@ -47,25 +47,44 @@ public enum FieldPolicy {
     /// Flip to `false` to skip every `AXTextField`.
     public static let checkSingleLineFields = true
 
-    /// Never read: passwords and search boxes.
-    public static let blockedSubroles: Set<String> = ["AXSecureTextField", "AXSearchField"]
+    public static let secureSubrole = "AXSecureTextField"
 
-    /// Word-bounded, case-insensitive patterns run on AXIdentifier + AXDescription + AXPlaceholderValue.
-    public static let blockedNamePattern = #"\b(password|passwd|pwd|passcode|secret|token|api key|ssn|credit card|card number|cvv|cvc|pin|one-time code|otp|log ?in|sign ?in|sign ?up|search|e-?mail address|username)\b"#
+    /// Never read: passwords and search boxes.
+    public static let blockedSubroles: Set<String> = [secureSubrole, "AXSearchField"]
+
+    /// Run on each normalized name of the field (see `normalized`), in English and Portuguese.
+    /// Secrets and personal numbers, also when numbered ("password1").
+    static let sensitiveNamePattern = #"\b(passwords?|passwd|pwd|passcode|passphrase|secret|token|(api|access|private|secret) key|apikey|ssn|(credit )?card number|credit card|cvv|cvc|pin|otp|(one time|verification|security|2fa|recovery|backup|auth(entication)?) (code|phrase|key)|seed phrase|senhas?|frase (secreta|de recuperacao)|chave (secreta|privada|de api|de acesso)|codigo (de )?(verificacao|seguranca|acesso|autenticacao|confirmacao)|(numero do )?cartao de credito|numero do cartao|cpf|cnpj)\d*\b"#
+    /// Searches, sign-in, addresses, paths and filters. Short words count only as the whole name:
+    /// "E-mail" is an address, "Email body" is prose.
+    static let utilityNamePattern = #"\b(search|log ?in|sign ?(in|up)|username|e ?mail address|buscar?|pesquisar?|nome de usuario|endereco de e ?mail)\b|^((your|seu) )?(e ?mail|user( name)?|usuario|url|path|caminho|filter|filtrar|filtro)$|^(filter|filtrar) (files|arquivos)$"#
+
+    /// "newPassword", "API_KEY" and "Código de segurança" become "new password", "api key" and
+    /// "codigo de seguranca". Digits stay attached to letters, so "2FA" stays one word.
+    static func normalized(_ name: String) -> String {
+        name.replacingOccurrences(of: #"(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})"#, with: " ", options: .regularExpression)
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .lowercased()
+            .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    static func isBlockedName(_ name: String) -> Bool {
+        let name = normalized(name)
+        return [sensitiveNamePattern, utilityNamePattern].contains { name.range(of: $0, options: .regularExpression) != nil }
+    }
 
     /// A browser's own fields (address bar, find bar) sit outside the page. They hold URLs and searches.
     public static func isBrowserOwnField(isBrowser: Bool, isWeb: Bool) -> Bool { isBrowser && !isWeb }
 
-    public static func isEligible(role: String?, subrole: String?, name: String = "") -> Bool {
+    public static func isEligible(role: String?, subrole: String?, names: [String] = []) -> Bool {
         if let s = subrole, blockedSubroles.contains(s) { return false }
         switch role {
         case "AXTextArea": break
         case "AXTextField": if !checkSingleLineFields { return false }
         default: return false
         }
-        if !name.isEmpty, name.range(of: blockedNamePattern, options: [.regularExpression, .caseInsensitive]) != nil {
-            return false
-        }
-        return true
+        // One at a time: some patterns must match a whole name.
+        return !names.contains(where: isBlockedName)
     }
 }

@@ -18,5 +18,7 @@ let package = Package(
         .executableTarget(name: "Lineright", dependencies: ["AXKit", "LinerightCore"], swiftSettings: v5),
         .testTarget(name: "LinerightCoreTests", dependencies: ["LinerightCore", "AXKit"],
                     resources: [.copy("Fixtures")], swiftSettings: v5),
+        // The real engine on real AppKit fields, read through Accessibility, with a stand-in checker.
+        .testTarget(name: "LinerightE2ETests", dependencies: ["Lineright", "LinerightCore", "AXKit"], swiftSettings: v5),
     ]
 )

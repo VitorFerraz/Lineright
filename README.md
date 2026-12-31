@@ -90,7 +90,7 @@ Lineright has no server, no account and no analytics. It connects to the interne
 | Once a day, and you can turn it off in the menu | GitHub | The number of the latest version |
 
 - None of these requests contains your text.
-- Password and search fields are never read. Terminals, code editors and password managers start turned off.
+- Fields that macOS marks as password or search are never read, and a password field stays off after you choose to show the password. Fields whose name suggests a password, card number, code or login are skipped too, but a password shown in a field with no such name may not be recognized. Terminals, code editors and password managers start turned off.
 - The log in `~/Library/Logs/Lineright.log` records text lengths and rule names, never the text.
 
 ## Shortcuts
