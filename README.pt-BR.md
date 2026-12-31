@@ -85,7 +85,7 @@ O Lineright não tem servidor, conta nem coleta de dados de uso. Ele só acessa 
 
 | Quando | Onde | Para quê |
 |---|---|---|
-| Uma vez, na configuração | GitHub | O corretor, 106 MB |
+| Uma vez, na configuração | GitHub | O corretor, 111 MB |
 | Só se você pedir | Hugging Face | O modelo de IA, 2,6 GB |
 | Uma vez por dia, e você pode desligar no menu | GitHub | O número da versão mais recente |
 

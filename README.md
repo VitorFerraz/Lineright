@@ -85,7 +85,7 @@ Lineright has no server, no account and no analytics. It connects to the interne
 
 | When | Where | What for |
 |---|---|---|
-| Once, during setup | GitHub | The checker, 106 MB |
+| Once, during setup | GitHub | The checker, 111 MB |
 | Only if you ask | Hugging Face | The AI model, 2.6 GB |
 | Once a day, and you can turn it off in the menu | GitHub | The number of the latest version |
 

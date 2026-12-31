@@ -4,7 +4,7 @@ import Foundation
 /// during setup. Made by scripts/build-engine.sh; size and SHA-256 are pinned here.
 public struct EngineStore: Sendable {
     public static let version = "6.8-1"
-    static let package = Asset("lineright-engine-6.8-1-arm64.tar.xz", 105553920, "c2ad4093e5fc20a56994b3241adacf6b83c3e5b612aa69a4b1dd96ee8d435699")
+    static let package = Asset("lineright-engine-6.8-1-arm64.tar.xz", 110853700, "c4f93535cff9030d9e6cf8e2495c617d332878e663f43bff2a5ea7bbf377082b")
     static let source = URL(string: "https://github.com/VitorFerraz/Lineright/releases/download/engine-\(version)/\(package.name)")!
 
     let asset: Asset

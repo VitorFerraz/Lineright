@@ -38,7 +38,8 @@ JDK="$(echo "$SRC"/jdk-*/Contents/Home)"
 OUT="$SRC/engine"
 mkdir "$OUT"
 
-"$JDK/bin/jlink" --add-modules "$MODULES" --strip-java-debug-attributes --no-header-files --no-man-pages --include-locales=en,pt \
+# German number formats: LanguageTool's Portuguese unit rules use them for the decimal comma.
+"$JDK/bin/jlink" --add-modules "$MODULES" --strip-java-debug-attributes --no-header-files --no-man-pages --include-locales=en,pt,de \
     --output "$OUT/java"
 mv "$LT" "$OUT/languagetool"
 cd "$OUT/languagetool"
@@ -57,7 +58,7 @@ rm -f languagetool.jar languagetool-commandline.jar testrules.* CHANGES.txt
 cp "$REPO/THIRD-PARTY-NOTICES.md" "$OUT/NOTICES.md"
 echo "$ENGINE_VERSION" > "$OUT/VERSION"
 
-# Same input, same bytes: fixed dates, owner and order.
+# Fixed dates, owner and order, so two packages can be compared file by file.
 cd "$SRC"
 find engine -exec touch -h -t 202601010000 {} +
 FILE="$WORK/lineright-engine-$ENGINE_VERSION-arm64.tar.xz"
