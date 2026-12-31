@@ -1,18 +1,6 @@
-import CryptoKit
 import Foundation
 
 public struct ModelStore: Sendable {
-    struct Asset: Sendable {
-        let name: String
-        let bytes: Int64
-        let digest: String
-        init(_ name: String, _ bytes: Int64, _ digest: String) {
-            self.name = name
-            self.bytes = bytes
-            self.digest = digest
-        }
-    }
-
     public static let revision = "4f665a4c50ecfe4ecdc34056ab52fe3e3c4abf9e"
     static let manifest = [
         Asset("config.json", 928, "1ec76c3aa6640ad351da97962d9d02672490ad5363aad5b791517d0e605e0058"),
@@ -29,7 +17,7 @@ public struct ModelStore: Sendable {
     public var total: Int64 { assets.reduce(0) { $0 + $1.bytes } }
     public var installed: Bool { FileManager.default.fileExists(atPath: directory.path) }
     public var complete: Bool {
-        assets.allSatisfy { matchesSize(directory.appendingPathComponent($0.name), $0) }
+        assets.allSatisfy { $0.matchesSize(directory.appendingPathComponent($0.name)) }
     }
 
     public init() {
@@ -47,27 +35,8 @@ public struct ModelStore: Sendable {
         case verifying
     }
 
-    private func matchesSize(_ url: URL, _ asset: Asset) -> Bool {
-        guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
-        else { return false }
-        return info.isRegularFile == true && info.isSymbolicLink == false && info.fileSize == Int(asset.bytes)
-    }
-
     private func verify(_ folder: URL) throws {
-        for asset in assets {
-            let file = folder.appendingPathComponent(asset.name)
-            guard matchesSize(file, asset) else { throw CocoaError(.fileReadCorruptFile) }
-            let handle = try FileHandle(forReadingFrom: file)
-            defer { try? handle.close() }
-            var hash = SHA256()
-            while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
-                try Task.checkCancellation()
-                hash.update(data: chunk)
-            }
-            guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == asset.digest else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-        }
+        for asset in assets { try asset.verify(folder.appendingPathComponent(asset.name)) }
     }
 
     public func verifyInstalled() async throws { try verify(directory) }
@@ -86,11 +55,11 @@ public struct ModelStore: Sendable {
             let target = staging.appendingPathComponent(asset.name)
             if let source {
                 let file = source.appendingPathComponent(asset.name)
-                guard matchesSize(file, asset) else { throw CocoaError(.fileReadCorruptFile) }
+                guard asset.matchesSize(file) else { throw CocoaError(.fileReadCorruptFile) }
                 try fm.copyItem(at: file, to: target)
             } else {
                 let url = URL(string: "https://huggingface.co/mlx-community/gemma-3-text-4b-it-4bit/resolve/\(Self.revision)/\(asset.name)")!
-                let transfer = ModelTransfer(target: target) { [done] bytes in progress(.transferring(done + bytes)) }
+                let transfer = FileTransfer(target: target) { [done] bytes in progress(.transferring(done + bytes)) }
                 try await transfer.download(url)
             }
             done += asset.bytes
@@ -100,49 +69,5 @@ public struct ModelStore: Sendable {
         try verify(staging)
         try Task.checkCancellation()
         try fm.moveItem(at: staging, to: directory)
-    }
-}
-
-// Delegate callbacks run serially. The async URLSession.download API does not
-// forward intermediate download progress on all supported macOS versions.
-private final class ModelTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    let target: URL
-    let update: @Sendable (Int64) -> Void
-    private var completion: CheckedContinuation<Void, Error>?
-    private var result: Result<Void, Error> = .failure(URLError(.badServerResponse))
-
-    init(target: URL, update: @escaping @Sendable (Int64) -> Void) {
-        self.target = target
-        self.update = update
-    }
-
-    func download(_ url: URL) async throws {
-        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
-        // A pre-cancelled task may deliver completion before resume().
-        session.delegateQueue.isSuspended = true
-        let task = session.downloadTask(with: url)
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                completion = continuation
-                task.resume()
-                session.delegateQueue.isSuspended = false
-            }
-        } onCancel: { task.cancel() }
-    }
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
-                    totalBytesExpectedToWrite: Int64) {
-        update(totalBytesWritten)
-    }
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                    didFinishDownloadingTo location: URL) {
-        guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { return }
-        result = Result { try FileManager.default.moveItem(at: location, to: target) }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        completion?.resume(with: error.map { .failure($0) } ?? result)
-        completion = nil
     }
 }

@@ -414,7 +414,7 @@ private struct SuggestionView: View {
     }
 }
 
-/// "↩ Accept" hint shown in keyboard mode (review M5).
+/// "↩ Accept" hint shown in keyboard mode.
 private struct KeyHint: View {
     let key: String
     let label: String

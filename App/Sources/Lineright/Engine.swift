@@ -5,7 +5,9 @@ import LinerightCore
 /// Wires focus tracking, the current field session, event taps and the suggestion popup.
 final class Engine {
     let settings: Settings
-    let client = LanguageToolClient()
+    let client = LanguageToolClient(baseURL: nil)
+    let store = EngineStore()
+    private(set) lazy var checker = LanguageToolService(client: client, store: store)
     private let focus = FocusTracker()
     private let taps = EventTaps()
     private let popup = SuggestionPopup()
@@ -27,9 +29,8 @@ final class Engine {
     private lazy var review = ReviewPanel(settings: settings)
     private var modelObserver: NSObjectProtocol?
 
-    /// nil until the first ping or check.
-    private(set) var languageToolReachable: Bool?
-    private var pingTimer: Timer?
+    /// nil while the checker is being looked for or is starting.
+    private(set) var checkerReachable: Bool?
     var onStatusChange: (() -> Void)?
 
     init(settings: Settings) { self.settings = settings }
@@ -87,8 +88,6 @@ final class Engine {
         }
         configureReview()
 
-        pingLanguageTool()
-        pingTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.pingLanguageTool() }
     }
 
     func configureReview() {
@@ -110,7 +109,17 @@ final class Engine {
         focus.refresh()
     }
 
-    func pingLanguageTool() {
+    /// Finds or starts the checker. Runs even before Accessibility is allowed, so setup shows its state.
+    func startChecker() {
+        checker.onLog = { Log.info($0) }
+        checker.onChange = { [weak self] state in
+            Log.info("checker: \(state)")
+            self?.setReachable(state == .running || state == .external)
+        }
+        checker.ensure()
+    }
+
+    func pingChecker() {
         client.ping { [weak self] ok in self?.setReachable(ok) }
     }
 
@@ -118,11 +127,11 @@ final class Engine {
     func noteReachable(_ ok: Bool) { setReachable(ok) }
 
     private func setReachable(_ ok: Bool) {
-        if languageToolReachable != ok {
-            Log.info("LanguageTool \(ok ? "reachable" : "NOT reachable") at \(client.baseURL.absoluteString)")
-            if ok, session?.checkState == .unavailable { session?.recheck() }
-        }
-        languageToolReachable = ok
+        if !ok { checker.ensure() }
+        let waiting = !ok && (checker.state == .looking || checker.state == .starting)
+        let now: Bool? = waiting ? nil : ok
+        if now == true, checkerReachable != true, session?.checkState == .unavailable { session?.recheck() }
+        checkerReachable = now
         onStatusChange?()
     }
 

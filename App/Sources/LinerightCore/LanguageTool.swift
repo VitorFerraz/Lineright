@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The two languages v1 checks. Raw value is the LanguageTool code, always sent explicitly
 /// (LanguageTool's own auto-detect picked Breton in tests).
@@ -70,6 +71,7 @@ public struct Match: Equatable, Sendable {
 }
 
 public enum LanguageToolError: Error, Equatable {
+    case notReady
     case unreachable(String)
     case badStatus(Int)
     case badResponse
@@ -124,17 +126,26 @@ public enum LanguageToolAPI {
 
 /// Small HTTP client for the local LanguageTool server.
 public final class LanguageToolClient {
-    public let baseURL: URL
+    public static let sharedURL = URL(string: "http://localhost:8081")!
+    private let address: OSAllocatedUnfairLock<URL?>
     private let session: URLSession
 
-    public init(baseURL: URL = URL(string: "http://localhost:8081")!) {
-        self.baseURL = baseURL
+    /// nil until a checker was found. Nothing is sent before that.
+    public var baseURL: URL? {
+        get { address.withLock { $0 } }
+        set { address.withLock { $0 = newValue } }
+    }
+
+    public init(baseURL: URL? = LanguageToolClient.sharedURL) {
+        address = OSAllocatedUnfairLock(initialState: baseURL)
         let cfg = URLSessionConfiguration.ephemeral
+        cfg.connectionProxyDictionary = [:] // text for this Mac never goes through a proxy
         cfg.timeoutIntervalForRequest = 10
         self.session = URLSession(configuration: cfg)
     }
 
     public func check(text: String, language: CheckLanguage) async throws -> [Match] {
+        guard let baseURL else { throw LanguageToolError.notReady }
         var req = URLRequest(url: baseURL.appendingPathComponent("v2/check"))
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -145,12 +156,17 @@ public final class LanguageToolClient {
         return try LanguageToolAPI.parse(data)
     }
 
-    /// True when `GET /v2/languages` answers. Completion runs on the main queue.
+    /// True when `GET /v2/languages` lists both of our languages, so another program that happens to
+    /// use the port is not taken for LanguageTool. Completion runs on the main queue.
     public func ping(completion: @escaping (Bool) -> Void) {
+        guard let baseURL else { return DispatchQueue.main.async { completion(false) } }
         var req = URLRequest(url: baseURL.appendingPathComponent("v2/languages"))
         req.timeoutInterval = 3
-        session.dataTask(with: req) { _, resp, err in
-            let ok = err == nil && (resp as? HTTPURLResponse)?.statusCode == 200
+        session.dataTask(with: req) { data, resp, _ in
+            struct Language: Decodable { let longCode: String }
+            let ok = (resp as? HTTPURLResponse)?.statusCode == 200
+                && Set((data.flatMap { try? JSONDecoder().decode([Language].self, from: $0) } ?? []).map(\.longCode))
+                    .isSuperset(of: CheckLanguage.allCases.map(\.rawValue))
             DispatchQueue.main.async { completion(ok) }
         }.resume()
     }

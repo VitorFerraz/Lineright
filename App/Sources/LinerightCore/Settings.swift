@@ -35,6 +35,20 @@ public final class Settings {
         set { defaults.set(newValue, forKey: "personalDictionary") }
     }
 
+    public var checksForUpdates: Bool {
+        get { defaults.object(forKey: "checksForUpdates") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "checksForUpdates") }
+    }
+    public var lastUpdateCheck: Date? {
+        get { defaults.object(forKey: "lastUpdateCheck") as? Date }
+        set { defaults.set(newValue, forKey: "lastUpdateCheck") }
+    }
+    /// The newest version GitHub told us about.
+    public var latestVersion: String? {
+        get { defaults.string(forKey: "latestVersion") }
+        set { defaults.set(newValue, forKey: "latestVersion") }
+    }
+
     /// Global on/off.
     public var isEnabled: Bool {
         get { defaults.object(forKey: Key.enabled) as? Bool ?? true }

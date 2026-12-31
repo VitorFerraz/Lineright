@@ -569,17 +569,10 @@ final class SetupStateTests: XCTestCase {
     }
 
     func testSetupState() {
-        XCTAssertEqual(SetupState(trusted: true, languageTool: true), .ready)
-        XCTAssertEqual(SetupState(trusted: false, languageTool: true), .needsSetup)
-        XCTAssertEqual(SetupState(trusted: true, languageTool: false), .needsSetup)
-        XCTAssertEqual(SetupState(trusted: true, languageTool: nil), .checking)
-        XCTAssertEqual(SetupState(trusted: false, languageTool: nil), .needsSetup)
-    }
-
-    func testSetupWindowClosesOnlyWhenSetupJustFinished() {
-        XCTAssertTrue(SetupState.closesWindow(from: .needsSetup, to: .ready))
-        XCTAssertTrue(SetupState.closesWindow(from: .checking, to: .ready))
-        XCTAssertFalse(SetupState.closesWindow(from: .ready, to: .ready))
-        XCTAssertFalse(SetupState.closesWindow(from: .needsSetup, to: .needsSetup))
+        XCTAssertEqual(SetupState(trusted: true, checker: true), .ready)
+        XCTAssertEqual(SetupState(trusted: false, checker: true), .needsSetup)
+        XCTAssertEqual(SetupState(trusted: true, checker: false), .needsSetup)
+        XCTAssertEqual(SetupState(trusted: true, checker: nil), .checking)
+        XCTAssertEqual(SetupState(trusted: false, checker: nil), .needsSetup)
     }
 }

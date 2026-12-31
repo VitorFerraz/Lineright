@@ -4,7 +4,8 @@ import SwiftUI
 
 @MainActor
 final class ModelsWindow {
-    private let model = ModelsState()
+    private let model: ModelsState
+    init(model: ModelsState) { self.model = model }
     private lazy var window: NSWindow = {
         let w = NSWindow(contentViewController: NSHostingController(rootView: ModelsView(model: model)))
         w.title = L("AI Models", "Modelos de IA")
@@ -49,6 +50,7 @@ final class ModelsState: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url { install(from: url) }
     }
 
+    /// Downloads or imports, tries the model on a sample, and turns it on.
     func install(from source: URL? = nil) {
         guard job == nil else { return }
         retrySource = source
@@ -69,8 +71,11 @@ final class ModelsState: ObservableObject {
                     }
                 }
                 retrySource = nil
+                transferred = nil
+                operation = L("Trying a sample", "Testando um exemplo")
+                try await turnOn()
             } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                if !Task.isCancelled { self.error = downloadProblem(error) }
             }
             finish()
         }
@@ -100,14 +105,18 @@ final class ModelsState: ObservableObject {
         job = Task {
             do {
                 try await store.verifyInstalled()
-                try await Self.runSample(store.directory)
-                UserDefaults.standard.set(ModelStore.revision, forKey: activeKey)
-                NotificationCenter.default.post(name: .writingModelChanged, object: nil)
+                try await turnOn()
             } catch {
-                self.error = error.localizedDescription
+                self.error = downloadProblem(error)
             }
             finish()
         }
+    }
+
+    private func turnOn() async throws {
+        try await Self.runSample(store.directory)
+        UserDefaults.standard.set(ModelStore.revision, forKey: activeKey)
+        NotificationCenter.default.post(name: .writingModelChanged, object: nil)
     }
 
     nonisolated private static func runSample(_ directory: URL) async throws {
@@ -142,9 +151,6 @@ struct ModelsView: View {
     @ObservedObject var model: ModelsState
     @State private var confirmRemoval = false
     @State private var beats = 0
-    private func size(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -152,8 +158,8 @@ struct ModelsView: View {
                 IconView(.penLine, size: 24, accent: .brandMark, playsOnAppear: true)
                 Text(L("On-device rewriting", "Reescrita local")).font(.title3.weight(.semibold))
             }
-            Text(L("This optional model rewrites text offline. Select text and press Control-Option-R to try it. You choose which changes to apply. LanguageTool checks work without AI.",
-                   "Este modelo opcional reescreve textos offline. Selecione um trecho e pressione Control-Option-R para testar. Você escolhe quais alterações aplicar. O LanguageTool funciona sem IA."))
+            Text(L("This optional model rewrites text offline. Select text and press Control-Option-R to try it. You choose which changes to apply. Spelling and grammar checks work without it.",
+                   "Este modelo opcional reescreve textos offline. Selecione um trecho e pressione Control-Option-R para testar. Você escolhe quais alterações aplicar. A verificação de ortografia e gramática funciona sem ele."))
                 .foregroundStyle(Color(.muted))
             VStack(alignment: .leading, spacing: Theme.Space.large) {
                 HStack(spacing: Theme.Space.large) {
@@ -165,25 +171,13 @@ struct ModelsView: View {
                             .font(.callout).foregroundStyle(Color(.muted))
                     }
                     Spacer()
-                    Text(size(model.store.total)).monospacedDigit()
+                    Text(fileSize(model.store.total)).monospacedDigit()
                 }
                 #if arch(arm64)
-                if let operation = model.operation { progress(operation) } else { choices }
-                if let error = model.error {
-                    HStack(spacing: Theme.Space.large) {
-                        HStack(alignment: .top, spacing: Theme.Space.small + 2) {
-                            IconView(.triangleExclamationPoint, playsOnAppear: true)
-                            Text(error).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(Color(.spelling))
-                        .accessibilityElement(children: .combine)
-                        Spacer(minLength: 0)
-                        if !model.installed {
-                            Button(L("Retry", "Tentar novamente")) { model.retry() }
-                                .buttonStyle(CardButtonStyle(role: .secondary)).fixedSize()
-                        }
-                    }
-                }
+                if let operation = model.operation {
+                    DownloadProgress(operation: operation, bytes: model.transferred, total: model.store.total, cancel: { model.cancel() })
+                } else { choices }
+                if let error = model.error { DownloadProblem(text: error, retry: model.installed ? nil : { model.retry() }) }
                 #else
                 Text(L("Local inference requires Apple silicon.", "A reescrita local requer um Mac com chip da Apple."))
                 #endif
@@ -200,27 +194,8 @@ struct ModelsView: View {
             Button(L("Move to Trash", "Mover para o Lixo"), role: .destructive) { model.remove() }
             Button(L("Cancel", "Cancelar"), role: .cancel) {}
         } message: {
-            Text(L("Only Lineright’s copy will be removed. LanguageTool will keep working.",
-                   "Apenas a cópia do Lineright será removida. O LanguageTool continuará funcionando."))
-        }
-    }
-
-    @ViewBuilder private func progress(_ operation: String) -> some View {
-        if let bytes = model.transferred {
-            ProgressView(value: Double(bytes), total: Double(model.store.total))
-                .progressViewStyle(BarProgressStyle())
-                .accessibilityLabel(operation)
-            HStack {
-                Text("\(operation) · \(size(bytes)) \(L("of", "de")) \(size(model.store.total))")
-                    .font(.callout).monospacedDigit().foregroundStyle(Color(.muted))
-                Spacer()
-                Button(L("Cancel", "Cancelar")) { model.cancel() }.buttonStyle(CardButtonStyle(role: .secondary))
-            }
-        } else {
-            HStack(spacing: Theme.Space.medium) {
-                IconView(.scanText, size: 24, accent: .brandMark, waiting: true)
-                Text(operation)
-            }
+            Text(L("Only Lineright’s copy will be removed. Spelling and grammar checks will keep working.",
+                   "Apenas a cópia do Lineright será removida. A verificação de ortografia e gramática continuará funcionando."))
         }
     }
 

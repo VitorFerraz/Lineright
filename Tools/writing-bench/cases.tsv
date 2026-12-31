@@ -19,7 +19,7 @@ en-US	keep	We could ship on Friday, but only if QA approves.	We could ship on Fr
 en-US	keep	No worries! See you later.	No worries! See you later.
 en-US	protected	The docs is at https://example.org/a?q=1.	The docs are at https://example.org/a?q=1.	https://example.org/a?q=1
 en-US	protected	Please sends it to team@example.org by 5:30 PM.	Please send it to team@example.org by 5:30 PM.	team@example.org|5:30 PM
-en-US	protected	@Vitor the updates is in #deploys.	@Vitor, the updates are in #deploys.	@Vitor|#deploys
+en-US	protected	@Marina the updates is in #deploys.	@Marina, the updates are in #deploys.	@Marina|#deploys
 en-US	protected	The `user_id` field are missing from /tmp/test.csv.	The `user_id` field is missing from /tmp/test.csv.	`user_id`|/tmp/test.csv
 en-US	protected	The cost have fallen by 12% to $45.90.	The cost has fallen by 12% to $45.90.	12%|$45.90
 en-US	protected	The deploy failed because `npm run build` return an error.	The deploy failed because `npm run build` returns an error.	`npm run build`
@@ -49,7 +49,7 @@ pt-BR	keep	Se der, a gente faz o deploy hoje.	Se der, a gente faz o deploy hoje.
 pt-BR	keep	Bora almoçar?	Bora almoçar?
 pt-BR	protected	As instruções está em https://example.org/a?q=1.	As instruções estão em https://example.org/a?q=1.	https://example.org/a?q=1
 pt-BR	protected	Por favor envie os dado para time@example.org até 12/03.	Por favor, envie os dados para time@example.org até 12/03.	time@example.org|12/03
-pt-BR	protected	@Vitor os resultado estão no #deploys.	@Vitor, os resultados estão no #deploys.	@Vitor|#deploys
+pt-BR	protected	@Marina os resultado estão no #deploys.	@Marina, os resultados estão no #deploys.	@Marina|#deploys
 pt-BR	protected	O campo `user_id` não aparecem em /tmp/test.csv.	O campo `user_id` não aparece em /tmp/test.csv.	`user_id`|/tmp/test.csv
 pt-BR	protected	Os custos caiu 12% para R$ 45,90.	Os custos caíram 12% para R$ 45,90.	12%|R$ 45,90
 pt-BR	protected	O deploy falhou porque o comando `npm run build` retornaram um erro.	O deploy falhou porque o comando `npm run build` retornou um erro.	`npm run build`

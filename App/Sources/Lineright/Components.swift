@@ -372,3 +372,56 @@ struct FlowLayout: Layout {
         }
     }
 }
+
+// MARK: - Downloads
+
+func fileSize(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+
+/// A download with its bar and Cancel, or (`bytes` nil) a step that can't be measured.
+struct DownloadProgress: View {
+    let operation: String
+    let bytes: Int64?
+    let total: Int64
+    let cancel: () -> Void
+
+    var body: some View {
+        if let bytes {
+            VStack(alignment: .leading, spacing: Theme.Space.medium) {
+                ProgressView(value: Double(bytes), total: Double(max(total, bytes)))
+                    .progressViewStyle(BarProgressStyle())
+                    .accessibilityLabel(operation)
+                HStack {
+                    Text("\(operation) · \(fileSize(bytes)) \(L("of", "de")) \(fileSize(total))")
+                        .font(.callout).monospacedDigit().foregroundStyle(Color(.muted))
+                    Spacer()
+                    Button(L("Cancel", "Cancelar"), action: cancel).buttonStyle(CardButtonStyle(role: .secondary))
+                }
+            }
+        } else {
+            HStack(spacing: Theme.Space.medium) {
+                IconView(.scanText, size: 24, accent: .brandMark, waiting: true)
+                Text(operation)
+            }
+        }
+    }
+}
+
+struct DownloadProblem: View {
+    let text: String
+    let retry: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: Theme.Space.large) {
+            HStack(alignment: .top, spacing: Theme.Space.small + 2) {
+                IconView(.triangleExclamationPoint, playsOnAppear: true)
+                Text(text).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Color(.spelling))
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            if let retry {
+                Button(L("Retry", "Tentar novamente"), action: retry).buttonStyle(CardButtonStyle(role: .secondary)).fixedSize()
+            }
+        }
+    }
+}

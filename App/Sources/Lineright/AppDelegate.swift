@@ -3,16 +3,21 @@ import AXKit
 import LinerightCore
 
 /// Menu-bar item, Accessibility permission, and starting the engine once trusted.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = Settings()
     private lazy var engine = Engine(settings: settings)
     private var statusItem: NSStatusItem!
     private var icon: StatusIcon!
-    private let setupWindow = SetupWindow()
-    @MainActor private lazy var modelsWindow = ModelsWindow()
+    private lazy var models = ModelsState()
+    private lazy var installer = CheckerInstaller(store: engine.store)
+    private lazy var setupWindow = SetupWindow(checker: installer, models: models)
+    private lazy var modelsWindow = ModelsWindow(model: models)
     private var trustTimer: Timer?
     private var pingTimer: Timer?
     private var started = false
+    private var offeredChecker = false
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Log.info("launch: pid \(ProcessInfo.processInfo.processIdentifier), bundle \(Bundle.main.bundleIdentifier ?? "none")")
@@ -23,12 +28,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
 
         setupWindow.onAllowAccessibility = { [weak self] in self?.grantAccessibility() }
-        setupWindow.onCheckLanguageTool = { [weak self] in self?.engine.pingLanguageTool() }
+        setupWindow.onCheck = { [weak self] in self?.engine.pingChecker() }
+        installer.onInstalled = { [weak self] in self?.engine.checker.ensure() }
 
-        // Keep the LanguageTool state current even before the engine starts (icon and menu read it).
+        // Keep the checker's state current even before the engine starts (icon and menu read it).
         engine.onStatusChange = { [weak self] in self?.statusChanged() }
-        engine.pingLanguageTool()
-        pingTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.engine.pingLanguageTool() }
+        engine.startChecker()
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.engine.pingChecker()
+                self?.checkForUpdate()
+            }
+        }
+        checkForUpdate()
         updateIcon()
 
         // One global AX messaging timeout (a hung app costs ~1 s, then -25204).
@@ -40,6 +52,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !trusted || !settings.didPromptAccessibility { setupWindow.show() }
         settings.didPromptAccessibility = true
         if trusted { startEngine() } else { pollTrust() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { engine.checker.stop() }
+
+    // MARK: updates
+
+    private func checkForUpdate() {
+        guard settings.checksForUpdates, Date().timeIntervalSince(settings.lastUpdateCheck ?? .distantPast) > 86_400 else { return }
+        settings.lastUpdateCheck = Date()
+        Task {
+            guard let latest = await UpdateCheck.latest() else { return }
+            settings.latestVersion = latest
+            Log.info("update check: latest \(latest), this is \(version)")
+        }
+    }
+
+    @objc private func openDownloadPage() { NSWorkspace.shared.open(UpdateCheck.page) }
+
+    @objc private func toggleUpdateCheck() {
+        settings.checksForUpdates.toggle()
+        settings.lastUpdateCheck = nil
+        checkForUpdate()
     }
 
     // MARK: permission
@@ -56,9 +90,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trustTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
             guard let self, AXIsProcessTrusted() else { return }
             t.invalidate()
-            Log.info("accessibility trusted: true (granted while running)")
-            self.startEngine()
-            self.statusChanged()
+            MainActor.assumeIsolated {
+                Log.info("accessibility trusted: true (granted while running)")
+                self.startEngine()
+                self.statusChanged()
+            }
         }
     }
 
@@ -71,11 +107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func statusChanged() {
         updateIcon()
-        setupWindow.update(trusted: AXIsProcessTrusted(), languageTool: engine.languageToolReachable)
+        setupWindow.update(trusted: AXIsProcessTrusted(), checker: engine.checkerReachable, state: engine.checker.state)
+        if engine.checker.state == .missing, !offeredChecker {
+            offeredChecker = true
+            setupWindow.show()
+        }
     }
 
     @objc private func showSetup() { setupWindow.show() }
-    @MainActor @objc private func showModels() { modelsWindow.show() }
+    @objc private func showModels() { modelsWindow.show() }
 
     @objc private func showAbout() {
         NSApp.activate()
@@ -98,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: menu
 
-    private enum Status { case ok, offInApp(String), needsAccessibility, languageToolDown, starting }
+    private enum Status { case ok, offInApp(String), needsAccessibility, checkerMissing, checkerDown, starting }
 
     private var currentAppName: (id: String, name: String)? {
         guard let app = engine.frontmostApp ?? NSWorkspace.shared.frontmostApplication,
@@ -110,8 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !AXIsProcessTrusted() { return .needsAccessibility }
         if settings.isEnabled, let app = currentAppName, !settings.isAppEnabled(app.id) { return .offInApp(app.name) }
         guard settings.isEnabled else { return .ok }
-        switch engine.languageToolReachable {
-        case false?: return .languageToolDown
+        switch engine.checkerReachable {
+        case false?: return engine.checker.state == .missing ? .checkerMissing : .checkerDown
         case nil: return .starting
         case true?: return .ok
         }
@@ -121,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateIcon() {
         let trusted = AXIsProcessTrusted()
         let on = settings.isEnabled && trusted
-        let needsSetup = !trusted || (settings.isEnabled && engine.languageToolReachable == false)
+        let needsSetup = !trusted || (settings.isEnabled && engine.checkerReachable == false)
         icon.set(on: on, badge: needsSetup)
     }
 
@@ -146,11 +186,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .ok: break
         case .offInApp(let name): line = L("Off in \(name)", "Desativado em \(name)")
         case .needsAccessibility: line = L("Needs Accessibility access", "Permita o acesso à Acessibilidade")
-        case .languageToolDown: line = L("LanguageTool isn't running", "LanguageTool não está em execução")
-        case .starting: line = L("Checking LanguageTool…", "Verificando o LanguageTool…")
+        case .checkerMissing: line = L("The checker isn’t installed yet", "O corretor ainda não foi instalado")
+        case .checkerDown: line = L("The checker isn’t running", "O corretor não está em execução")
+        case .starting: line = L("Starting the checker…", "Iniciando o corretor…")
         }
         if let line {
             menu.addItem(disabled(line))
+            menu.addItem(.separator())
+        }
+
+        if let latest = settings.latestVersion, UpdateCheck.isNewer(latest, than: version) {
+            let update = NSMenuItem(title: L("Download Lineright \(latest)…", "Baixar Lineright \(latest)…"), action: #selector(openDownloadPage), keyEquivalent: "")
+            update.target = self
+            menu.addItem(update)
             menu.addItem(.separator())
         }
 
@@ -217,6 +265,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let models = NSMenuItem(title: L("AI Models…", "Modelos de IA…"), action: #selector(showModels), keyEquivalent: "")
         models.target = self
         menu.addItem(models)
+        let updates = NSMenuItem(title: L("Check for Updates Daily", "Procurar atualizações diariamente"), action: #selector(toggleUpdateCheck), keyEquivalent: "")
+        updates.target = self
+        updates.state = settings.checksForUpdates ? .on : .off
+        menu.addItem(updates)
         let about = NSMenuItem(title: L("About Lineright", "Sobre o Lineright"), action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         menu.addItem(about)

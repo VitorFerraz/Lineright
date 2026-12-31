@@ -1,7 +1,7 @@
 import Foundation
 
 /// The words on the suggestion card (pure, so it is tested). The card shows the kind, the change
-/// and one explanation line; anything that only repeats the kind is dropped (review M1).
+/// and one explanation line; anything that only repeats the kind is dropped.
 public enum PopupCopy {
     public static func category(_ kind: IssueKind) -> String {
         switch kind {
@@ -16,6 +16,7 @@ public enum PopupCopy {
         "possible spelling mistake found", "possible spelling mistake",
         "possível erro ortográfico", "possível erro ortográfico encontrado",
         "possível erro de ortografia", "possível erro de ortografia encontrado",
+        "encontrado possível erro de ortografia",
     ]
 
     private static func normalised(_ s: String) -> String {

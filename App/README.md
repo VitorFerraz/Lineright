@@ -1,6 +1,6 @@
 # Lineright
 
-Menu-bar app that underlines spelling and grammar mistakes in the focused text field of any app and lets you click an underline to fix it. Checks run on the local LanguageTool server.
+Menu-bar app that underlines spelling and grammar mistakes in the focused text field of any app and lets you click an underline to fix it. Checks run on LanguageTool, on this Mac.
 
 ## Build
 
@@ -27,13 +27,13 @@ Auto uses sentence-level evidence and recent context within the focused field. E
 ## Optional local writing assistant
 
 Menu bar → **AI Models…** → **Download** (2.6 GB), or **Import Folder…**
-and choose the existing `build/gemma4` snapshot at the repository root.
+and choose a folder that already has the pinned files.
 The importer copies only the eight pinned files. Installation checks size and
 SHA-256 before publishing under `~/Library/Application Support/Lineright/Models/`.
 Cancel discards the partial transfer; retry starts again. Removing the model
 moves only the app's copy to Trash, not the original import folder.
 
-**Activate** verifies the snapshot again and runs an offline sample in the
+A finished download turns the model on. **Activate** verifies the snapshot again and runs an offline sample in the
 bundled Swift MLX helper. It saves the selected revision only after a successful
 correction. No Python installation or external inference server is needed.
 
@@ -68,12 +68,12 @@ after building the app to exercise native bilingual inference.
 
 ## Run
 
-1. Start LanguageTool: `brew services start languagetool` (http://localhost:8081).
+1. Nothing to start: the setup window downloads the checker and the app runs it. If a LanguageTool already answers on port 8081 (`brew services start languagetool`), the app uses that one instead.
 2. `open App/build/Lineright.app`. No Dock icon; look for the "abc" icon in the menu bar.
 3. Grant Accessibility: **System Settings → Privacy & Security → Accessibility → turn on Lineright**. The first launch shows the system prompt. Later, use "Grant Accessibility…" in the menu. The app checks every 2 s and starts by itself once it is allowed. No restart is needed.
 4. If the toggle is on but the menu still says "Grant Accessibility…" (common after an ad-hoc rebuild), select Lineright in that list, remove it with "−", and add `App/build/Lineright.app` again with "+".
 
-Menu: a status line only when something is wrong, the on/off switch, "Turn Off in <app>" / "Turn On in <app>" for the frontmost app, "Off in ›" to turn other apps back on, "Show Suggestion at Cursor" (⌃⌥G), "Set Up Lineright…" (Accessibility and LanguageTool status, with the `brew services` command), About, Quit. The menu-bar icon is dimmed when off and gets an orange badge when setup is needed. Settings are stored in UserDefaults (`io.github.vitorferraz.lineright`).
+Menu: a status line only when something is wrong, the on/off switch, "Turn Off in <app>" / "Turn On in <app>" for the frontmost app, "Off in ›" to turn other apps back on, "Show Suggestion at Cursor" (⌃⌥G), "Set Up Lineright…" (Accessibility, checker and AI model), About, Quit. The menu-bar icon is dimmed when off and gets an orange badge when setup is needed. Settings are stored in UserDefaults (`io.github.vitorferraz.lineright`).
 
 Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --predicate 'subsystem == "io.github.vitorferraz.lineright"'`). It records focus changes, check results (lengths and rule ids, never the text) and fix outcomes.
 
@@ -96,6 +96,9 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 | `Sources/AXKit/Observer.swift` | AXObserver wrapper with integer refcons |
 | `Sources/AXKit/TextSource.swift` | Editable root, Electron detection, AXManualAccessibility / AXEnhancedUserInterface |
 | `Sources/AXKit/SyntheticKeys.swift` | Synthetic unicode typing with tagged events |
+| `Sources/LinerightCore/EngineStore.swift`, `Download.swift` | The checker package: pinned size and SHA-256, download, unpacking |
+| `Sources/LinerightCore/LanguageToolService.swift` | Finds or runs the checker on a free local port, restarts it, ends it with the app |
+| `Sources/LinerightCore/UpdateCheck.swift` | Daily question to GitHub about the latest version |
 | `Sources/LinerightCore/LanguageTool.swift` | `Match`, response parsing, form body, HTTP client and ping |
 | `Sources/LinerightCore/LanguageChooser.swift` | en-US / pt-BR choice |
 | `Sources/LinerightCore/OffsetMap.swift` | Value space ↔ selection/leaf space for contenteditable |
@@ -121,6 +124,14 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 | `Sources/Lineright/Replacer.swift` | Applying a fix: AXSelectedText, typing, paste fallback, verification |
 | `Sources/Lineright/Log.swift` | Unified log + `~/Library/Logs/Lineright.log` |
 | `scripts/build-app.sh` | Release build, `.app` bundle, signing |
+| `scripts/build-engine.sh` | Builds the checker package from pinned LanguageTool and Temurin files |
+| `scripts/make-dmg.sh`, `dmg-layout.py` | Disk image, with optional notarization |
+
+## Release
+
+1. Set the version in `VERSION` and run `scripts/build-app.sh`, always with the same `LINERIGHT_SIGNING_IDENTITY`: macOS ties the Accessibility grant to it.
+2. Run `scripts/make-dmg.sh` and publish the image as `Lineright.dmg` in a release tagged `v<version>`. The README links to that name.
+3. When the checker changes, raise `ENGINE_VERSION` in `build-engine.sh`, publish its file in a **pre-release** tagged `engine-<version>`, and pin the new size and SHA-256 in `EngineStore.swift`. A pre-release never becomes the "latest" that the update check reads. `LINERIGHT_ENGINE_URL` points the app at a local copy for testing.
 
 ## Evaluation and limits
 

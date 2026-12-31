@@ -8,7 +8,7 @@ enum ReviewStatus {
         switch self {
         case .checking: return L("Checking…", "Verificando…")
         case .partial: return L("Only part of the text was checked.", "Apenas parte do texto foi verificada.")
-        case .unavailable: return L("LanguageTool is unavailable.", "O LanguageTool está indisponível.")
+        case .unavailable: return L("The checker isn’t running. Open Set Up Lineright in the menu bar.", "O corretor não está em execução. Abra Configurar Lineright na barra de menus.")
         case .complete: return L("Check complete", "Verificação concluída")
         case .tooLong: return L("Text exceeds the 20,000-unit limit.", "O texto excede o limite de 20.000 unidades.")
         }
