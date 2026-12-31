@@ -37,6 +37,8 @@ fi
 if [ -d "$APP_DIR/build/Lineright.app" ]; then rm -r "$APP_DIR/build/Lineright.app"; fi
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
 cp "$BIN" "$BUNDLE/Contents/MacOS/Lineright"
+# The debug map holds this folder's path. Function names stay for crash reports.
+strip -S "$BUNDLE/Contents/MacOS/Lineright"
 if [[ -n "${MODEL_PRODUCTS:-}" ]]; then
     cp "$MODEL_PRODUCTS/WritingModel" "$BUNDLE/Contents/MacOS/"
     cp -R "$MODEL_PRODUCTS/mlx-swift_Cmlx.bundle" "$MODEL_PRODUCTS/swift-transformers_Hub.bundle" \

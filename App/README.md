@@ -129,7 +129,7 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 
 ## Release
 
-1. Set the version in `VERSION` and run `scripts/build-app.sh`, always with the same `LINERIGHT_SIGNING_IDENTITY`: macOS ties the Accessibility grant to it.
+1. Set the version in `VERSION` and run `scripts/build-app.sh`, always with the same certificate: macOS ties the Accessibility grant to it. Releases use "Lineright Local Signing" since 1.0.1.
 2. Run `scripts/make-dmg.sh` and publish the image as `Lineright.dmg` in a release tagged `v<version>`. The README links to that name.
 3. When the checker changes, raise `ENGINE_VERSION` in `build-engine.sh`, publish its file in a **pre-release** tagged `engine-<version>`, and pin the new size and SHA-256 in `EngineStore.swift`. A pre-release never becomes the "latest" that the update check reads. `LINERIGHT_ENGINE_URL` points the app at a local copy for testing, and `LINERIGHT_ENGINE_TEST=1 swift test --filter testRealPackage` installs and runs the published one.
 
