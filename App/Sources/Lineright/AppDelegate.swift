@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var installer = CheckerInstaller(store: engine.store)
     private lazy var setupWindow = SetupWindow(checker: installer, models: models)
     private lazy var modelsWindow = ModelsWindow(model: models)
+    private lazy var updater = Updater(settings: settings, app: Bundle.main.bundleURL, current: version)
+    private weak var updateItem: NSMenuItem?
     private var trustTimer: Timer?
     private var pingTimer: Timer?
     private var started = false
@@ -40,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.checkForUpdate()
             }
         }
+        prepareUpdater()
         checkForUpdate()
         updateIcon()
 
@@ -59,16 +62,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: updates
 
     private func checkForUpdate() {
-        guard settings.checksForUpdates, Date().timeIntervalSince(settings.lastUpdateCheck ?? .distantPast) > 86_400 else { return }
+        guard settings.checksForUpdates, UpdateCheck.override != nil || Date().timeIntervalSince(settings.lastUpdateCheck ?? .distantPast) > 86_400 else { return }
         settings.lastUpdateCheck = Date()
         Task {
             guard let latest = await UpdateCheck.latest() else { return }
-            settings.latestVersion = latest
-            Log.info("update check: latest \(latest), this is \(version)")
+            settings.latestVersion = latest.version
+            Log.info("update check: latest \(latest.version), this is \(version)")
         }
     }
 
-    @objc private func openDownloadPage() { NSWorkspace.shared.open(UpdateCheck.page) }
+    private func prepareUpdater() {
+        updater.log = { Log.info($0) }
+        updater.quit = { NSApp.terminate(nil) }
+        updater.onManualDownload = { NSWorkspace.shared.open(UpdateCheck.page) }
+        updater.onFailure = { [weak self] in self?.showUpdateProblem($0) }
+        updater.onChange = { [weak self] in self?.refreshUpdateItem() }
+        updater.isBusy = { [weak self] in
+            guard let self else { return false }
+            return models.operation != nil || installer.operation != nil || Replacer.isPasting || engine.review.applying
+        }
+        // A moment later, so that an app that crashes while starting does not count as opened.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self else { return }
+            do { try AppUpdate.finish(app: Bundle.main.bundleURL, current: version, settings: settings) } catch {
+                Log.info("update: \(error)")
+                showUpdateProblem(error)
+            }
+        }
+    }
+
+    @objc private func startUpdate() { updater.start() }
+
+    /// The menu may be open while the update runs.
+    private func refreshUpdateItem() {
+        guard let updateItem, let latest = settings.latestVersion else { return }
+        updateItem.title = updater.menuTitle(for: latest)
+        updateItem.action = updater.phase == .idle ? #selector(startUpdate) : nil
+        updateItem.isEnabled = updater.phase == .idle
+    }
+
+    /// Shown from the run loop: a window opened inside a main-queue task would hold up every other task,
+    /// and with them the checking, until it closes.
+    private func showUpdateProblem(_ error: Error) {
+        RunLoop.main.perform { [weak self] in MainActor.assumeIsolated { self?.askAboutUpdate(error) } }
+    }
+
+    private func askAboutUpdate(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = L("Lineright wasn’t updated", "O Lineright não foi atualizado")
+        alert.informativeText = downloadProblem(error)
+        alert.addButton(withTitle: L("Try Again", "Tentar de novo"))
+        alert.addButton(withTitle: L("Open Download Page", "Abrir página de download"))
+        alert.addButton(withTitle: L("Cancel", "Cancelar"))
+        NSApp.activate()
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: updater.start()
+        case .alertSecondButtonReturn: NSWorkspace.shared.open(UpdateCheck.page)
+        default: break
+        }
+    }
 
     @objc private func toggleUpdateCheck() {
         settings.checksForUpdates.toggle()
@@ -196,9 +248,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         if let latest = settings.latestVersion, UpdateCheck.isNewer(latest, than: version) {
-            let update = NSMenuItem(title: L("Download Lineright \(latest)…", "Baixar Lineright \(latest)…"), action: #selector(openDownloadPage), keyEquivalent: "")
+            let update = NSMenuItem(title: "", action: nil, keyEquivalent: "")
             update.target = self
             menu.addItem(update)
+            updateItem = update
+            refreshUpdateItem()
             menu.addItem(.separator())
         }
 

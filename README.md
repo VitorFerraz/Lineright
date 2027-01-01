@@ -88,10 +88,17 @@ Lineright has no server, no account and no analytics. It connects to the interne
 | Once, during setup | GitHub | The checker, 111 MB |
 | Only if you ask | Hugging Face | The AI model, 2.6 GB |
 | Once a day, and you can turn it off in the menu | GitHub | The number of the latest version |
+| Only when you choose Update in the menu | GitHub | The new version of Lineright, about 6 MB |
 
 - None of these requests contains your text.
 - Fields that macOS marks as password or search are never read, and a password field stays off after you choose to show the password. Fields whose name suggests a password, card number, code or login are skipped too, but a password shown in a field with no such name may not be recognized. Terminals, code editors and password managers start turned off.
 - The log in `~/Library/Logs/Lineright.log` records text lengths and rule names, never the text.
+
+## Updates
+
+When there is a new version, the menu shows **Update to** and its number. One click downloads it, replaces the app and opens it again. Lineright installs it only if it was signed with the same certificate as the version you have. If the new version doesn't open, the previous one comes back.
+
+From version 1.0.2 or earlier, [install the new version by hand](#install) once more.
 
 ## Shortcuts
 

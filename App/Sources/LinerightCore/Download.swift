@@ -50,6 +50,22 @@ public func downloadProblem(_ error: Error) -> String {
     }
 }
 
+/// Runs a command-line tool and throws when it fails.
+func runTool(_ tool: String, _ arguments: String...) async throws {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: tool)
+    process.arguments = arguments
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        process.terminationHandler = {
+            continuation.resume(with: $0.terminationStatus == 0 ? .success(()) : .failure(CocoaError(.fileReadCorruptFile)))
+        }
+        do { try process.run() } catch { continuation.resume(throwing: error) }
+    }
+}
+
 // Delegate callbacks run serially. The async URLSession.download API does not
 // forward intermediate download progress on all supported macOS versions.
 final class FileTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {

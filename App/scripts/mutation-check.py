@@ -72,6 +72,26 @@ MUTATIONS = {
          "self.matches = WidgetPolicy.showsWidget(text: text, role: self.role) ? self.filter(report.matches, text) : []")]),
     "model reviews a path by itself": ("testAutomaticModelReviewWaitsForProse", UI + "ReviewPanel.swift", [("(settings.automaticReview && automaticReviewFits)", "settings.automaticReview")]),
     "model never reviews by itself": ("testAutomaticModelReviewWaitsForProse", UI + "ReviewPanel.swift", [("(settings.automaticReview && automaticReviewFits)", "false")]),
+    # Updates
+    "update ignores the SHA-256": ("testBadDownloadsChangeNothing", CORE + "AppUpdate.swift", [("        try file.asset.verify(image)\n", "")]),
+    "update ignores the signature": ("testRefusesATamperedApp", CORE + "AppUpdate.swift", [("        try verifySignature(candidate)\n", "")]),
+    "update ignores who signed": ("testRefusesAnotherCertificate", CORE + "AppUpdate.swift", [("SecStaticCodeCheckValidity(code, flags, rule)", "SecStaticCodeCheckValidity(code, flags, nil)")]),
+    "update ignores the identifier": ("testRefusesAnotherIdentifier", CORE + "AppUpdate.swift", [("SecStaticCodeCheckValidity(code, flags, rule)", "SecStaticCodeCheckValidity(code, flags, nil)")]),
+    "update follows links": ("testRefusesALinkToAnApp", CORE + "AppUpdate.swift", [("kind.isDirectory == true, kind.isSymbolicLink != true", "kind.isDirectory != nil"), ("        try verifySignature(candidate)\n", "        try verifySignature(candidate.resolvingSymlinksInPath())\n")]),
+    "update accepts an unexpected version": ("testRefusesSameOlderOrUnexpectedVersion", CORE + "AppUpdate.swift", [('info?["CFBundleShortVersionString"] as? String == version', 'info?["CFBundleShortVersionString"] is String')]),
+    "update accepts an older version": ("testRefusesSameOlderOrUnexpectedVersion", CORE + "AppUpdate.swift", [("              UpdateCheck.isNewer(version, than: current) else", "              !version.isEmpty else")]),
+    "update downloads from anywhere": ("testDownloadsOnlyFromOurReleases", CORE + "UpdateCheck.swift", [("url.absoluteString.hasPrefix(files.absoluteString)", "!url.absoluteString.isEmpty")]),
+    "update goes on without a SHA-256": ("testReleaseWithoutDigestOrImageHasNoFile", CORE + "UpdateCheck.swift", [
+        ('digest.range(of: "^sha256:[0-9a-f]{64}$", options: .regularExpression) != nil', "!digest.isEmpty")]),
+    "update without a certificate": ("testOnlyACertificateGivesARequirement", CORE + "AppUpdate.swift", [
+        ("let certificates = (info as? [String: Any])?[kSecCodeInfoCertificates as String] as? [Any], !certificates.isEmpty,", "info != nil,")]),
+    "app in place is not checked again": ("testSwapChecksTheAppInItsPlace", CORE + "AppUpdate.swift", [("do { try verify(app, is: prepared.version) } catch {", "do { try Task.checkCancellation() } catch {")]),
+    "old app does not return": ("testOldVersionReturnsWhenTheNewOneDoesNotOpen", CORE + "AppUpdate.swift", [(' && mv "$3" "$2"', "")]),
+    "an earlier sign counts": ("testOldVersionReturnsWhenTheNewOneDoesNotOpen", CORE + "AppUpdate.swift", [("        if fm.fileExists(atPath: sign.path) { try fm.removeItem(at: sign) }\n", "")]),
+    "new app opens before the old one quits": ("testReopensTheNewVersionAfterTheOldOneQuits", CORE + "AppUpdate.swift", [('while kill -0 "$1" 2>/dev/null; do', "while false; do")]),
+    "old version signs for the new one": ("testFinishSignsOnlyForTheVersionThatWasInstalled", CORE + "AppUpdate.swift", [("guard pending == current else", "guard !pending.isEmpty else")]),
+    "update interrupts other work": ("testOneClickDownloadsChecksWaitsAndSwaps", CORE + "Updater.swift", [("while isBusy() {", "while isBusy(), phase == .idle {")]),
+    "second click starts again": ("testOneClickDownloadsChecksWaitsAndSwaps", CORE + "Updater.swift", [("        guard phase == .idle else { return }\n", "")]),
 }
 
 
@@ -82,7 +102,7 @@ def build(folder):
 
 def failures(folder, tests):
     """Which of `tests` fail. Raises when one of them did not run at all."""
-    pattern = "(EngineE2ETests|ExclusionTests|WidgetPolicyTests)/(" + "|".join(sorted(tests)) + ")$"
+    pattern = "(EngineE2ETests|ExclusionTests|WidgetPolicyTests|UpdateTests)/(" + "|".join(sorted(tests)) + ")$"
     result = subprocess.run(["swift", "test", "--skip-build", "--filter", pattern], cwd=folder,
                             capture_output=True, text=True, timeout=300)
     outcome = dict(re.findall(r"Test Case '-\[\w+\.\w+ (\w+)\]' (passed|failed)", result.stdout + result.stderr))

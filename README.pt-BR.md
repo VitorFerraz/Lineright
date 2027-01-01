@@ -88,10 +88,17 @@ O Lineright não tem servidor, conta nem coleta de dados de uso. Ele só acessa 
 | Uma vez, na configuração | GitHub | O corretor, 111 MB |
 | Só se você pedir | Hugging Face | O modelo de IA, 2,6 GB |
 | Uma vez por dia, e você pode desligar no menu | GitHub | O número da versão mais recente |
+| Só quando você escolhe Atualizar no menu | GitHub | A versão nova do Lineright, cerca de 6 MB |
 
 - Nenhum desses acessos leva o seu texto.
 - Campos que o macOS marca como senha ou busca nunca são lidos, e um campo de senha continua ignorado depois que você escolhe mostrar a senha. Campos cujo nome indica senha, número de cartão, código ou login também são ignorados, mas uma senha visível em um campo sem um nome assim pode não ser reconhecida. Terminais, editores de código e gerenciadores de senhas começam desativados.
 - O registro em `~/Library/Logs/Lineright.log` guarda tamanhos de texto e nomes de regras, nunca o texto.
+
+## Atualizações
+
+Quando há uma versão nova, o menu mostra **Atualizar para** e o número dela. Um clique baixa a versão, troca o app e o abre de novo. O Lineright só a instala se ela tiver sido assinada com o mesmo certificado da versão que você usa. Se a versão nova não abrir, a anterior volta.
+
+Da versão 1.0.2 ou anterior, [instale a versão nova à mão](#instalação) mais uma vez.
 
 ## Atalhos
 

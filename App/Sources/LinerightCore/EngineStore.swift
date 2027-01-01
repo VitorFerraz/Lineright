@@ -47,7 +47,7 @@ public struct EngineStore: Sendable {
         try await FileTransfer(target: archive) { progress(.transferring($0)) }.download(url)
         progress(.verifying)
         try asset.verify(archive)
-        try await Self.unpack(archive, into: staging)
+        try await runTool("/usr/bin/tar", "-xJf", archive.path, "-C", staging.path)
         try Task.checkCancellation()
 
         let ready = staging.appendingPathComponent("engine")
@@ -58,19 +58,6 @@ public struct EngineStore: Sendable {
         for old in (try? fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
         where old.lastPathComponent != directory.lastPathComponent && old.lastPathComponent != staging.lastPathComponent {
             try? fm.removeItem(at: old)
-        }
-    }
-
-    private static func unpack(_ archive: URL, into folder: URL) async throws {
-        let tar = Process()
-        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        tar.arguments = ["-xJf", archive.path, "-C", folder.path]
-        tar.standardError = FileHandle.nullDevice
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            tar.terminationHandler = {
-                continuation.resume(with: $0.terminationStatus == 0 ? .success(()) : .failure(CocoaError(.fileReadCorruptFile)))
-            }
-            do { try tar.run() } catch { continuation.resume(throwing: error) }
         }
     }
 }

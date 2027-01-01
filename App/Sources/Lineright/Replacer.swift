@@ -105,6 +105,9 @@ enum Replacer {
     /// The user's clipboard while one of our pastes is on the pasteboard.
     private static var borrowed: (change: Int, items: [NSPasteboardItem])?
 
+    /// True until the user's clipboard is back.
+    static var isPasting: Bool { borrowed != nil }
+
     /// Saves the pasteboard, pastes `s` with Cmd+V posted to the pid, restores the pasteboard.
     static func paste(_ s: String, pid: pid_t) {
         let pb = NSPasteboard.general

@@ -11,7 +11,7 @@ final class ReviewPanel: ObservableObject {
     private weak var session: FieldSession?
     private var timer: Timer?
     private var plan: WritingReview?
-    private var applying = false
+    private(set) var applying = false
     var onLanguage: ((CheckLanguage?) -> Void)?
     var onAction: ((Match, String?, Bool) -> Void)?
     @Published private(set) var mode = WritingMode.grammar

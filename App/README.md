@@ -83,7 +83,7 @@ after building the app to exercise native bilingual inference.
 3. Grant Accessibility: **System Settings → Privacy & Security → Accessibility → turn on Lineright**. The first launch shows the system prompt. Later, use "Grant Accessibility…" in the menu. The app checks every 2 s and starts by itself once it is allowed. No restart is needed.
 4. If the toggle is on but the menu still says "Grant Accessibility…" (common after an ad-hoc rebuild), select Lineright in that list, remove it with "−", and add `App/build/Lineright.app` again with "+".
 
-Menu: a status line only when something is wrong, the on/off switch, "Turn Off in <app>" / "Turn On in <app>" for the frontmost app, "Off in ›" to turn other apps back on, "Show Suggestion at Cursor" (⌃⌥G), "Set Up Lineright…" (Accessibility, checker and AI model), About, Quit. The menu-bar icon is dimmed when off and gets an orange badge when setup is needed. Settings are stored in UserDefaults (`io.github.vitorferraz.lineright`).
+Menu: a status line only when something is wrong, "Update to <version>…" when there is one, the on/off switch, "Turn Off in <app>" / "Turn On in <app>" for the frontmost app, "Off in ›" to turn other apps back on, "Show Suggestion at Cursor" (⌃⌥G), "Set Up Lineright…" (Accessibility, checker and AI model), About, Quit. The menu-bar icon is dimmed when off and gets an orange badge when setup is needed. Settings are stored in UserDefaults (`io.github.vitorferraz.lineright`).
 
 Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --predicate 'subsystem == "io.github.vitorferraz.lineright"'`). It records focus changes, check results (lengths and rule ids, never the text) and fix outcomes.
 
@@ -108,7 +108,9 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 | `Sources/AXKit/SyntheticKeys.swift` | Synthetic unicode typing with tagged events |
 | `Sources/LinerightCore/EngineStore.swift`, `Download.swift` | The checker package: pinned size and SHA-256, download, unpacking |
 | `Sources/LinerightCore/LanguageToolService.swift` | Finds or runs the checker on a free local port, restarts it, ends it with the app |
-| `Sources/LinerightCore/UpdateCheck.swift` | Daily question to GitHub about the latest version |
+| `Sources/LinerightCore/UpdateCheck.swift` | Daily question to GitHub about the latest version, and the size and SHA-256 of its disk image |
+| `Sources/LinerightCore/AppUpdate.swift` | Checks a new version's certificate, swaps the apps, reopens, and brings the old one back |
+| `Sources/LinerightCore/Updater.swift` | The steps of an update and the menu text for each |
 | `Sources/LinerightCore/LanguageTool.swift` | `Match`, response parsing, form body, HTTP client and ping |
 | `Sources/LinerightCore/LanguageChooser.swift` | en-US / pt-BR choice |
 | `Sources/LinerightCore/OffsetMap.swift` | Value space ↔ selection/leaf space for contenteditable |
@@ -143,6 +145,14 @@ Log: `~/Library/Logs/Lineright.log`, also in the unified log (`log stream --pred
 1. Set the version in `VERSION` and run `scripts/build-app.sh`, always with the same certificate: macOS ties the Accessibility grant to it. Releases use "Lineright Local Signing" since 1.0.1.
 2. Run `scripts/make-dmg.sh` and publish the image as `Lineright.dmg` in a release tagged `v<version>`. The README links to that name.
 3. When the checker changes, raise `ENGINE_VERSION` in `build-engine.sh`, publish its file in a **pre-release** tagged `engine-<version>`, and pin the new size and SHA-256 in `EngineStore.swift`. A pre-release never becomes the "latest" that the update check reads. `LINERIGHT_ENGINE_URL` points the app at a local copy for testing, and `LINERIGHT_ENGINE_TEST=1 swift test --filter testRealPackage` installs and runs the published one.
+
+### Updating from inside the app
+
+"Update to" downloads `Lineright.dmg` from the latest release, compares its size and SHA-256 with GitHub's answer, and checks the copy it will install: intact signature, the designated requirement of the running app (identifier and certificate) and a newer version. The old app stays beside the new one as `Lineright-previous.app` until the new one has opened, then goes to the Trash. Without a sign within 30 seconds, a small script puts the old one back.
+
+- **Never release with another certificate.** Installed copies refuse it, and everyone has to update by hand. Keep a backup of the "Lineright Local Signing" key.
+- Builds signed ad-hoc, or in a folder that can't be changed, only open the download page.
+- To test an update before publishing it, serve `latest.json` (GitHub's answer, with `browser_download_url` beside it) and run `open --env LINERIGHT_UPDATE_URL=http://127.0.0.1:8000/latest.json -a Lineright`. Every check still applies.
 
 ## Evaluation and limits
 

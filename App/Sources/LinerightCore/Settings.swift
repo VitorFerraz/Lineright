@@ -49,6 +49,12 @@ public final class Settings {
         set { defaults.set(newValue, forKey: "latestVersion") }
     }
 
+    /// The version we are switching to, from the swap until the new app confirms that it opened.
+    public var pendingUpdate: String? {
+        get { defaults.string(forKey: "pendingUpdate") }
+        set { defaults.set(newValue, forKey: "pendingUpdate") }
+    }
+
     /// Global on/off.
     public var isEnabled: Bool {
         get { defaults.object(forKey: Key.enabled) as? Bool ?? true }
